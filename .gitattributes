@@ -1,0 +1,7 @@
+# Mantém LF em todos os sistemas (evita diferenças de quebra de linha entre Windows e Linux/macOS)
+* text=auto eol=lf
+
+*.png binary
+*.jpg binary
+*.pdf binary
+*.db binary
