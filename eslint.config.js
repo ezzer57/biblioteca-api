@@ -23,6 +23,13 @@ module.exports = [
     },
   },
   {
+    // Os contratos (interfaces) declaram parâmetros que só as implementações usam.
+    files: ['src/domain/repositories/**/*.js'],
+    rules: {
+      'no-unused-vars': ['error', { args: 'none' }],
+    },
+  },
+  {
     files: ['tests/**/*.js'],
     languageOptions: {
       globals: {
