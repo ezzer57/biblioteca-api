@@ -20,33 +20,42 @@ paralelo sem um esperar o outro. Se algo aqui mudar, atualizem no mesmo PR da mu
 
 ### Livro
 
-| Atributo               | Tipo    | Regras                                                                   |
-| ---------------------- | ------- | ------------------------------------------------------------------------ |
-| `id`                   | inteiro | gerado pelo banco                                                        |
-| `titulo`               | texto   | obrigatório                                                              |
-| `autor`                | texto   | obrigatório                                                              |
-| `isbn`                 | texto   | obrigatório, único (RN07), 10 ou 13 dígitos                              |
-| `categoria`            | texto   | obrigatório                                                              |
-| `quantidadeTotal`      | inteiro | mínimo 1                                                                 |
-| `quantidadeDisponivel` | inteiro | entre 0 e `quantidadeTotal`; controlado pelo sistema, não vem do cliente |
+| Atributo               | Tipo    | Regras                                                                                   |
+| ---------------------- | ------- | ---------------------------------------------------------------------------------------- |
+| `id`                   | inteiro | gerado pelo banco                                                                        |
+| `titulo`               | texto   | obrigatório                                                                              |
+| `autor`                | texto   | obrigatório                                                                              |
+| `isbn`                 | texto   | obrigatório, único (RN07); ISBN-10 ou ISBN-13, só dígitos (o ISBN-10 pode terminar em X) |
+| `categoria`            | texto   | obrigatório                                                                              |
+| `quantidadeTotal`      | inteiro | mínimo 1                                                                                 |
+| `quantidadeDisponivel` | inteiro | entre 0 e `quantidadeTotal`; controlado pelo sistema, não vem do cliente                 |
 
 Comportamentos:
 
+- `quantidadeEmprestada`: exemplares que estão com usuários (total menos disponível). É
+  calculada, não é gravada.
 - `temExemplarDisponivel()`: `quantidadeDisponivel > 0`.
 - `emprestar()`: diminui `quantidadeDisponivel` em 1. Sem exemplar, lança `BusinessRuleError` (RN04, RN05).
-- `devolver()`: aumenta `quantidadeDisponivel` em 1, sem passar de `quantidadeTotal` (RN04).
-- `alterarQuantidadeTotal(nova)`: a nova quantidade não pode ser menor que a de exemplares
-  emprestados (lança `BusinessRuleError`); a quantidade disponível é recalculada.
+- `devolver()`: aumenta `quantidadeDisponivel` em 1 (RN04). Se nenhum exemplar está emprestado,
+  lança `BusinessRuleError`.
+- `atualizarDados(dados)`: substitui título, autor, ISBN, categoria e quantidade total (PUT). A
+  nova quantidade total não pode ser menor que a de exemplares emprestados (lança
+  `BusinessRuleError`), e a disponível é recalculada. Com dados inválidos, nada muda.
 
 ### Usuário
 
-| Atributo    | Tipo                   | Regras                                       |
-| ----------- | ---------------------- | -------------------------------------------- |
-| `id`        | inteiro                | gerado pelo banco                            |
-| `nome`      | texto                  | obrigatório                                  |
-| `matricula` | texto                  | obrigatório, único (RN07)                    |
-| `email`     | texto                  | obrigatório, único (RN07), formato de e-mail |
-| `tipo`      | `ALUNO` ou `PROFESSOR` | obrigatório; define o prazo (RN02)           |
+| Atributo    | Tipo                   | Regras                                                               |
+| ----------- | ---------------------- | -------------------------------------------------------------------- |
+| `id`        | inteiro                | gerado pelo banco                                                    |
+| `nome`      | texto                  | obrigatório                                                          |
+| `matricula` | texto                  | obrigatório, único (RN07)                                            |
+| `email`     | texto                  | obrigatório, único (RN07), formato de e-mail; guardado em minúsculas |
+| `tipo`      | `ALUNO` ou `PROFESSOR` | obrigatório; define o prazo (RN02)                                   |
+
+Comportamentos:
+
+- `atualizarDados(dados)`: substitui nome, matrícula, e-mail e tipo (PUT), mantendo o id. Com
+  dados inválidos, nada muda.
 
 ### Empréstimo
 
@@ -162,7 +171,22 @@ Corpo padrão das respostas de erro:
 }
 ```
 
-`detalhes` só vem preenchido no 400, com os campos que o Zod apontou como inválidos.
+`detalhes` só vem preenchido no 400 da validação de entrada. Cada item diz o campo, onde ele
+estava (`body`, `query` ou `params`) e o problema:
+
+```json
+{
+  "erro": "ValidationError",
+  "mensagem": "A requisição tem dados inválidos",
+  "detalhes": [
+    { "campo": "id", "local": "params", "mensagem": "O id deve ser um número inteiro positivo" },
+    { "campo": "quantidadeTotal", "local": "body", "mensagem": "Campo obrigatório" }
+  ]
+}
+```
+
+O `errorHandler` também responde, no mesmo formato, a casos que não passam pelos casos de uso:
+JSON malformado no corpo (400), rota inexistente (404) e corpo acima de 100 kB (413).
 
 ## Contratos dos repositories
 
@@ -224,6 +248,35 @@ controlarem o tempo.
 Todos os endpoints podem responder 500 (erro inesperado), e isso também vai para o Swagger. Nas
 rotas com `:id`, o 400 indica um id que não é inteiro positivo.
 
+- `POST` responde 201 com o recurso criado e o cabeçalho `Location` (ex.: `/livros/1`).
+- `DELETE` responde 204, sem corpo.
+- Filtros das listagens, todos opcionais: `GET /livros?titulo=&autor=&categoria=` e
+  `GET /usuarios?nome=` procuram um trecho do texto; `GET /usuarios?tipo=` aceita `ALUNO` ou
+  `PROFESSOR`; `GET /emprestimos?status=&usuarioId=&livroId=`.
+
+## Validação de entrada
+
+Cada rota passa pelo middleware `validate`, com os schemas Zod de `src/interfaces/validators/`,
+antes de chegar ao controller. Os dados já tratados ficam em `req.validado`, porque no Express 5
+o `req.query` não pode ser substituído.
+
+| Campo                | Regra                                                                           |
+| -------------------- | ------------------------------------------------------------------------------- |
+| textos obrigatórios  | espaços das pontas removidos; texto vazio é recusado                            |
+| `isbn`               | 10 ou 13 dígitos, sem traços; o ISBN-10 pode terminar em X (guardado maiúsculo) |
+| `quantidadeTotal`    | número inteiro de 1 a 2.147.483.647; `"3"`, em texto, é recusado                |
+| `email`              | formato de e-mail; guardado sem espaços e em minúsculas                         |
+| `tipo`               | `ALUNO` ou `PROFESSOR`                                                          |
+| `:id` nas rotas      | inteiro de 1 a 2.147.483.647, o maior valor do tipo `Int` no banco              |
+| campos desconhecidos | descartados; `quantidadeDisponivel`, por exemplo, é do sistema                  |
+
+As mensagens saem em português (`z.locales.ptBR()`), e um campo que não foi enviado aparece como
+"Campo obrigatório".
+
+As entidades também conferem as próprias regras (textos obrigatórios, quantidades, tipo). É uma
+segunda barreira: nenhuma entidade inválida é criada, venha o dado do HTTP, do seed ou de um
+teste.
+
 ## Decisões registradas
 
 - **Prisma 6 fixado** (`^6.19`): desde a v7 a configuração mudou (`prisma.config`, driver adapters)
@@ -236,3 +289,14 @@ rotas com `:id`, o 400 indica um id que não é inteiro positivo.
 - **Erros sem HTTP**: o domínio lança erros semânticos e o `errorHandler` traduz em status code.
 - **Empréstimo e devolução atômicos**, dentro do repository (`$transaction`).
 - **`app.js` separado de `server.js`**: o Supertest usa a app sem abrir porta.
+- **Validação em duas camadas**: o Zod confere a entrada HTTP e devolve mensagens para o cliente;
+  as entidades protegem as próprias regras, venha o dado de onde vier.
+- **Repositories em memória nos testes de integração**: a app de verdade (rotas, validação, casos
+  de uso e erros) roda sem banco. Um teste confere que as versões com Prisma e em memória têm
+  todos os métodos dos contratos.
+- **E-mail em minúsculas**: assim a RN07 também barra o mesmo e-mail escrito com maiúsculas.
+- **Limitação conhecida, filtros com acento no SQLite**: o `contains` do Prisma vira um `LIKE`
+  do SQLite, que só ignora maiúsculas nas letras sem acento. `?titulo=código` acha "Código
+  Limpo", mas `?titulo=CÓDIGO` não acha, porque para o SQLite "Ó" e "ó" são letras diferentes. Os
+  repositories em memória ignoram maiúsculas também nas letras acentuadas. Para o acervo de uma
+  escola isso basta; se virar problema, a busca pode usar uma coluna normalizada.
