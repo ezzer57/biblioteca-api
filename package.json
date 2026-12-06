@@ -9,7 +9,10 @@
     "node": "^20.19.0 || ^22.13.0 || >=24"
   },
   "scripts": {
+    "postinstall": "prisma generate",
+    "prestart": "node scripts/preparar-banco.js",
     "start": "node src/server.js",
+    "predev": "node scripts/preparar-banco.js",
     "dev": "node --watch src/server.js",
     "test": "jest",
     "test:watch": "jest --watch",
@@ -17,7 +20,11 @@
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",
     "format": "prettier --write .",
-    "format:check": "prettier --check ."
+    "format:check": "prettier --check .",
+    "db:migrate": "prisma migrate dev",
+    "predb:seed": "node scripts/preparar-banco.js",
+    "db:seed": "node prisma/seed.js",
+    "db:studio": "prisma studio"
   },
   "dependencies": {
     "@prisma/client": "^6.19.3",

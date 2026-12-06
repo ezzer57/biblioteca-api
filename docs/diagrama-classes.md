@@ -1,7 +1,8 @@
 # Diagrama de classes
 
-> Rascunho da Fase 0, feito a partir de [modelagem.md](modelagem.md). Antes da entrega, conferir
-> contra o código (nomes de classes, atributos e métodos) e exportar em PNG para esta pasta.
+> Atualizado na Fase 1 (domínio, repositories e camada HTTP de livros e usuários). Strategy e
+> Factory Method entram no código na Fase 2. Antes da entrega, conferir contra o código e exportar
+> em PNG para esta pasta.
 
 ## Domínio
 
@@ -15,10 +16,11 @@ classDiagram
         +string categoria
         +number quantidadeTotal
         +number quantidadeDisponivel
+        +number quantidadeEmprestada
         +temExemplarDisponivel() boolean
         +emprestar() void
         +devolver() void
-        +alterarQuantidadeTotal(nova) void
+        +atualizarDados(dados) void
     }
 
     class Usuario {
@@ -27,6 +29,7 @@ classDiagram
         +string matricula
         +string email
         +TipoUsuario tipo
+        +atualizarDados(dados) void
     }
 
     class Emprestimo {
@@ -62,6 +65,8 @@ classDiagram
     Emprestimo --> StatusEmprestimo
 ```
 
+`quantidadeEmprestada` é calculada (total menos disponível) e não é gravada no banco.
+
 ## Padrões de projeto
 
 ```mermaid
@@ -93,6 +98,7 @@ classDiagram
         <<singleton>>
         -PrismaClient instancia$
         +getInstance()$ PrismaClient
+        +desconectar()$ void
     }
 
     PrazoDevolucaoStrategy <|.. PrazoAlunoStrategy
@@ -140,8 +146,59 @@ classDiagram
     class PrismaLivroRepository
     class PrismaUsuarioRepository
     class PrismaEmprestimoRepository
+    class InMemoryLivroRepository
+    class InMemoryUsuarioRepository
+    class InMemoryEmprestimoRepository
 
     LivroRepository <|.. PrismaLivroRepository
     UsuarioRepository <|.. PrismaUsuarioRepository
     EmprestimoRepository <|.. PrismaEmprestimoRepository
+    LivroRepository <|.. InMemoryLivroRepository
+    UsuarioRepository <|.. InMemoryUsuarioRepository
+    EmprestimoRepository <|.. InMemoryEmprestimoRepository
 ```
+
+As versões `Prisma*` gravam no SQLite e são as usadas pela API. As `InMemory*` guardam os dados
+em memória e servem aos testes de integração. As duas cumprem o mesmo contrato, então os casos de
+uso funcionam com qualquer uma (Liskov).
+
+## Camada HTTP e casos de uso (livros)
+
+```mermaid
+classDiagram
+    class LivroController {
+        +listar(req, res)
+        +buscar(req, res)
+        +criar(req, res)
+        +atualizar(req, res)
+        +remover(req, res)
+    }
+    class LivroRepository {
+        <<interface>>
+    }
+    class EmprestimoRepository {
+        <<interface>>
+    }
+
+    CriarLivro : +executar(entrada) Livro
+    ListarLivros : +executar(filtros) Livro[]
+    BuscarLivro : +executar(entrada) Livro
+    AtualizarLivro : +executar(entrada) Livro
+    RemoverLivro : +executar(entrada) void
+
+    LivroController --> CriarLivro
+    LivroController --> ListarLivros
+    LivroController --> BuscarLivro
+    LivroController --> AtualizarLivro
+    LivroController --> RemoverLivro
+    CriarLivro --> LivroRepository
+    ListarLivros --> LivroRepository
+    BuscarLivro --> LivroRepository
+    AtualizarLivro --> LivroRepository
+    RemoverLivro --> LivroRepository
+    RemoverLivro --> EmprestimoRepository : RN08
+```
+
+Usuários seguem o mesmo desenho: `UsuarioController` e os casos de uso `CriarUsuario`,
+`ListarUsuarios`, `BuscarUsuario`, `AtualizarUsuario` e `RemoverUsuario`. Cada caso de uso recebe
+os repositories pelo construtor, montados no `container.js`.
