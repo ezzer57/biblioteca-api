@@ -1,0 +1,52 @@
+// Esquema do banco de dados (SQLite).
+// Os valores aceitos em `tipo` (ALUNO, PROFESSOR) e `status` (ATIVO, DEVOLVIDO, ATRASADO) são
+// definidos e validados no domínio (TipoUsuario e StatusEmprestimo), não aqui.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model Livro {
+  id                   Int          @id @default(autoincrement())
+  titulo               String
+  autor                String
+  isbn                 String       @unique
+  categoria            String
+  quantidadeTotal      Int
+  quantidadeDisponivel Int
+  emprestimos          Emprestimo[]
+
+  @@map("livros")
+}
+
+model Usuario {
+  id          Int          @id @default(autoincrement())
+  nome        String
+  matricula   String       @unique
+  email       String       @unique
+  tipo        String
+  emprestimos Emprestimo[]
+
+  @@map("usuarios")
+}
+
+model Emprestimo {
+  id                    Int       @id @default(autoincrement())
+  livroId               Int
+  usuarioId             Int
+  dataEmprestimo        DateTime
+  dataDevolucaoPrevista DateTime
+  dataDevolucao         DateTime?
+  status                String
+  livro                 Livro     @relation(fields: [livroId], references: [id], onDelete: Restrict)
+  usuario               Usuario   @relation(fields: [usuarioId], references: [id], onDelete: Restrict)
+
+  @@index([usuarioId, status])
+  @@index([livroId])
+  @@map("emprestimos")
+}
