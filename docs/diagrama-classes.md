@@ -1,8 +1,8 @@
 # Diagrama de classes
 
-> Atualizado na Fase 1 (domínio, repositories e camada HTTP de livros e usuários). Strategy e
-> Factory Method entram no código na Fase 2. Antes da entrega, conferir contra o código e exportar
-> em PNG para esta pasta.
+> Atualizado na Fase 2 (domínio, padrões de projeto, repositories e camada HTTP de livros,
+> usuários e empréstimos). Antes da entrega, conferir contra o código e exportar em PNG para esta
+> pasta.
 
 ## Domínio
 
@@ -202,3 +202,67 @@ classDiagram
 Usuários seguem o mesmo desenho: `UsuarioController` e os casos de uso `CriarUsuario`,
 `ListarUsuarios`, `BuscarUsuario`, `AtualizarUsuario` e `RemoverUsuario`. Cada caso de uso recebe
 os repositories pelo construtor, montados no `container.js`.
+
+## Camada HTTP e casos de uso (empréstimos)
+
+```mermaid
+classDiagram
+    class EmprestimoController {
+        +realizar(req, res)
+        +devolver(req, res)
+        +listar(req, res)
+        +buscar(req, res)
+    }
+    class RealizarEmprestimo {
+        -criadores
+        +executar(entrada) Emprestimo
+    }
+    class DevolverEmprestimo {
+        +executar(entrada) Emprestimo
+    }
+    class ListarEmprestimos {
+        +executar(filtros) Emprestimo[]
+    }
+    class BuscarEmprestimo {
+        +executar(entrada) Emprestimo
+    }
+    class CriadorEmprestimo {
+        <<abstract>>
+        +criar(usuario, livro, dataEmprestimo) Emprestimo
+    }
+    class DateProvider {
+        <<interface>>
+        +hoje() Date
+    }
+    class UsuarioRepository {
+        <<interface>>
+    }
+    class LivroRepository {
+        <<interface>>
+    }
+    class EmprestimoRepository {
+        <<interface>>
+    }
+
+    EmprestimoController --> RealizarEmprestimo
+    EmprestimoController --> DevolverEmprestimo
+    EmprestimoController --> ListarEmprestimos
+    EmprestimoController --> BuscarEmprestimo
+    RealizarEmprestimo --> "1..*" CriadorEmprestimo : um por tipo de usuário
+    RealizarEmprestimo --> UsuarioRepository
+    RealizarEmprestimo --> LivroRepository
+    RealizarEmprestimo --> EmprestimoRepository
+    DevolverEmprestimo --> LivroRepository
+    DevolverEmprestimo --> EmprestimoRepository
+    ListarEmprestimos --> EmprestimoRepository
+    BuscarEmprestimo --> EmprestimoRepository
+    RealizarEmprestimo ..> DateProvider
+    DevolverEmprestimo ..> DateProvider
+    ListarEmprestimos ..> DateProvider
+    BuscarEmprestimo ..> DateProvider
+```
+
+`DateProvider` é o relógio injetado, um objeto com o método `hoje()`. O `container.js` entrega o
+relógio do sistema e os testes, um relógio falso. As regras ficam nas entidades e no caso de uso:
+`Livro.emprestar()` e `Livro.devolver()` cuidam do estoque (RN04 e RN05), `Emprestimo.devolver()`
+barra a segunda devolução (RN06), e `RealizarEmprestimo` confere atraso e limite (RN03 e RN01).
