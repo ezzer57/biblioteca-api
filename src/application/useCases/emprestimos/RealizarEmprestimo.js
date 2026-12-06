@@ -47,6 +47,9 @@ class RealizarEmprestimo {
     }
 
     const emAberto = await this.emprestimoRepository.listarEmAbertoPorUsuario(usuario.id);
+    if (emAberto.some((emprestimo) => emprestimo.estaAtrasado(this.dateProvider.hoje()))) {
+      throw new BusinessRuleError('Usuário possui empréstimo atrasado');
+    }
     if (emAberto.length >= LIMITE_DE_EMPRESTIMOS_EM_ABERTO) {
       throw new BusinessRuleError(
         `O usuário já tem ${LIMITE_DE_EMPRESTIMOS_EM_ABERTO} empréstimos em aberto, o máximo permitido`,
