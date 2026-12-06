@@ -213,7 +213,7 @@ describe('API de empréstimos', () => {
         await emprestar(1, 1); // aluno: devolução prevista para daqui a 7 dias
       });
 
-      it('ainda pode pegar outro livro no último dia do prazo', async () => {
+      it('ainda pode pegar outro livro no momento em que o prazo vence', async () => {
         passarDias(7);
 
         expect((await emprestar(1, 1)).status).toBe(201);
