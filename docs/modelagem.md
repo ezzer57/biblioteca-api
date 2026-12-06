@@ -104,11 +104,14 @@ Ordem das verificações em `RealizarEmprestimo` (os testes dependem dela):
 2. o livro existe (senão, `NotFoundError`);
 3. RN03: o usuário não tem empréstimo atrasado;
 4. RN01: o usuário tem menos de 3 empréstimos em aberto;
-5. RN05: o livro tem exemplar disponível;
-6. cria o empréstimo pelo criador do tipo do usuário (RN02);
-7. `livro.emprestar()` e grava empréstimo e estoque juntos (RN04).
+5. `livro.emprestar()`: sem exemplar disponível, lança `BusinessRuleError` (RN05); com exemplar,
+   tira um do estoque (RN04);
+6. cria o empréstimo pelo criador do tipo do usuário, com o prazo da Strategy (RN02);
+7. grava empréstimo e estoque juntos.
 
-## Padrões de projeto planejados
+A data de hoje é lida uma única vez e vale tanto para a RN03 quanto para a data do empréstimo.
+
+## Padrões de projeto
 
 | Padrão                 | Classes                                                                                | Papel                                                                                                          |
 | ---------------------- | -------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
@@ -120,33 +123,36 @@ Ordem das verificações em `RealizarEmprestimo` (os testes dependem dela):
 Como Factory Method e Strategy se encaixam:
 
 ```js
+// src/domain/factories/CriadorEmprestimo.js (sem os comentários)
 class CriadorEmprestimo {
   criar({ usuario, livro, dataEmprestimo }) {
-    const politica = this.criarPoliticaDePrazo(); // factory method
+    const politicaDePrazo = this.criarPoliticaDePrazo(); // factory method
     return new Emprestimo({
       usuarioId: usuario.id,
       livroId: livro.id,
       dataEmprestimo,
-      dataDevolucaoPrevista: politica.calcularDataPrevista(dataEmprestimo),
-      status: 'ATIVO',
+      dataDevolucaoPrevista: politicaDePrazo.calcularDataPrevista(dataEmprestimo),
+      status: StatusEmprestimo.ATIVO,
     });
   }
 
   criarPoliticaDePrazo() {
-    throw new Error('Implemente nas subclasses');
+    throw new Error('CriadorEmprestimo.criarPoliticaDePrazo() não foi implementado');
   }
 }
 
+// src/domain/factories/CriadorEmprestimoAluno.js
 class CriadorEmprestimoAluno extends CriadorEmprestimo {
   criarPoliticaDePrazo() {
-    return new PrazoAlunoStrategy();
+    return new PrazoAlunoStrategy(); // 7 dias
   }
 }
 ```
 
 `RealizarEmprestimo` recebe pelo construtor um mapa com uma instância de cada criador
-(`{ ALUNO: ..., PROFESSOR: ... }`) e escolhe o criador pelo `usuario.tipo`. Um tipo novo de
-usuário entra com uma Strategy e um criador novos, sem alterar o caso de uso.
+(`{ ALUNO: ..., PROFESSOR: ... }`), montado no `container.js`, e escolhe o criador pelo
+`usuario.tipo`. Um tipo novo de usuário entra com uma Strategy, um criador e uma linha no mapa,
+sem alterar o caso de uso. Um teste do container confere que todo `TipoUsuario` tem um criador.
 
 ## Erros
 
@@ -193,21 +199,25 @@ JSON malformado no corpo (400), rota inexistente (404) e corpo acima de 100 kB (
 Todos os métodos são assíncronos (retornam `Promise`). Nas buscas, "não encontrado" é `null`, não
 erro: quem decide lançar `NotFoundError` é o caso de uso.
 
-| Repository             | Métodos                                                                                                                                                                                                                                         |
-| ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `LivroRepository`      | `criar(livro)`, `buscarPorId(id)`, `buscarPorIsbn(isbn)`, `listar({ titulo, autor, categoria })`, `atualizar(livro)`, `remover(id)`                                                                                                             |
-| `UsuarioRepository`    | `criar(usuario)`, `buscarPorId(id)`, `buscarPorMatricula(matricula)`, `buscarPorEmail(email)`, `listar({ nome, tipo })`, `atualizar(usuario)`, `remover(id)`                                                                                    |
-| `EmprestimoRepository` | `buscarPorId(id)`, `listar({ status, usuarioId, livroId })`, `listarEmAbertoPorUsuario(usuarioId)`, `existePorLivro(livroId)`, `existePorUsuario(usuarioId)`, `registrarEmprestimo(emprestimo, livro)`, `registrarDevolucao(emprestimo, livro)` |
+| Repository             | Métodos                                                                                                                                                                                                                                 |
+| ---------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `LivroRepository`      | `criar(livro)`, `buscarPorId(id)`, `buscarPorIsbn(isbn)`, `listar({ titulo, autor, categoria })`, `atualizar(livro)`, `remover(id)`                                                                                                     |
+| `UsuarioRepository`    | `criar(usuario)`, `buscarPorId(id)`, `buscarPorMatricula(matricula)`, `buscarPorEmail(email)`, `listar({ nome, tipo })`, `atualizar(usuario)`, `remover(id)`                                                                            |
+| `EmprestimoRepository` | `buscarPorId(id)`, `listar({ usuarioId, livroId })`, `listarEmAbertoPorUsuario(usuarioId)`, `existePorLivro(livroId)`, `existePorUsuario(usuarioId)`, `registrarEmprestimo(emprestimo, livro)`, `registrarDevolucao(emprestimo, livro)` |
 
 `registrarEmprestimo` e `registrarDevolucao` gravam o empréstimo e o estoque do livro numa única
 transação (`prisma.$transaction`), para o estoque não ficar inconsistente se algo falhar no meio.
+
+`listar` não filtra por status: o banco guarda só `ATIVO` e `DEVOLVIDO`, e o `ATRASADO` é
+calculado pela entidade (veja as decisões registradas, no fim).
 
 ## Casos de uso
 
 Convenção: uma classe por caso de uso, com um único método público `executar(entrada)`. As
 dependências chegam pelo construtor, como objeto: `new CriarLivro({ livroRepository })`. A data
 atual vem de um `dateProvider` injetado (`{ hoje: () => new Date() }`), para os testes
-controlarem o tempo.
+controlarem o tempo. O `container.js` entrega o relógio do sistema; os testes de integração de
+empréstimos entregam um relógio falso e adiantam os dias para ver um empréstimo atrasar.
 
 | Caso de uso          | Entrada                                                   | Saída        | Erros (HTTP)                                       |
 | -------------------- | --------------------------------------------------------- | ------------ | -------------------------------------------------- |
@@ -225,6 +235,10 @@ controlarem o tempo.
 | `DevolverEmprestimo` | `id`                                                      | Empréstimo   | 404, 422 (RN06)                                    |
 | `ListarEmprestimos`  | filtros opcionais `status`, `usuarioId`, `livroId`        | Empréstimo[] | —                                                  |
 | `BuscarEmprestimo`   | `id`                                                      | Empréstimo   | 404                                                |
+
+`ListarEmprestimos` e `BuscarEmprestimo` devolvem o status calculado para hoje: um empréstimo
+gravado como `ATIVO` sai como `ATRASADO` se a data prevista já passou. O filtro de status da
+listagem é aplicado depois desse cálculo.
 
 ## Endpoints
 
@@ -252,7 +266,26 @@ rotas com `:id`, o 400 indica um id que não é inteiro positivo.
 - `DELETE` responde 204, sem corpo.
 - Filtros das listagens, todos opcionais: `GET /livros?titulo=&autor=&categoria=` e
   `GET /usuarios?nome=` procuram um trecho do texto; `GET /usuarios?tipo=` aceita `ALUNO` ou
-  `PROFESSOR`; `GET /emprestimos?status=&usuarioId=&livroId=`.
+  `PROFESSOR`; em `GET /emprestimos?status=&usuarioId=&livroId=`, o `status` aceita `ATIVO`,
+  `ATRASADO` ou `DEVOLVIDO`, e os ids são inteiros positivos.
+- `POST /emprestimos` recebe só `{ "usuarioId": 1, "livroId": 1 }`. Datas, prazo e status são
+  calculados pelo sistema.
+- `PATCH /emprestimos/:id/devolucao` não tem corpo: registra a devolução com a data de hoje e
+  responde 200 com o empréstimo `DEVOLVIDO`.
+
+Exemplo de empréstimo, como sai no `POST /emprestimos` de um aluno:
+
+```json
+{
+  "id": 1,
+  "usuarioId": 1,
+  "livroId": 1,
+  "dataEmprestimo": "2026-12-10T10:00:00.000Z",
+  "dataDevolucaoPrevista": "2026-12-17T10:00:00.000Z",
+  "dataDevolucao": null,
+  "status": "ATIVO"
+}
+```
 
 ## Validação de entrada
 
@@ -260,15 +293,17 @@ Cada rota passa pelo middleware `validate`, com os schemas Zod de `src/interface
 antes de chegar ao controller. Os dados já tratados ficam em `req.validado`, porque no Express 5
 o `req.query` não pode ser substituído.
 
-| Campo                | Regra                                                                           |
-| -------------------- | ------------------------------------------------------------------------------- |
-| textos obrigatórios  | espaços das pontas removidos; texto vazio é recusado                            |
-| `isbn`               | 10 ou 13 dígitos, sem traços; o ISBN-10 pode terminar em X (guardado maiúsculo) |
-| `quantidadeTotal`    | número inteiro de 1 a 2.147.483.647; `"3"`, em texto, é recusado                |
-| `email`              | formato de e-mail; guardado sem espaços e em minúsculas                         |
-| `tipo`               | `ALUNO` ou `PROFESSOR`                                                          |
-| `:id` nas rotas      | inteiro de 1 a 2.147.483.647, o maior valor do tipo `Int` no banco              |
-| campos desconhecidos | descartados; `quantidadeDisponivel`, por exemplo, é do sistema                  |
+| Campo                           | Regra                                                                                                |
+| ------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| textos obrigatórios             | espaços das pontas removidos; texto vazio é recusado                                                 |
+| `isbn`                          | 10 ou 13 dígitos, sem traços; o ISBN-10 pode terminar em X (guardado maiúsculo)                      |
+| `quantidadeTotal`               | número inteiro de 1 a 2.147.483.647; `"3"`, em texto, é recusado                                     |
+| `email`                         | formato de e-mail; guardado sem espaços e em minúsculas                                              |
+| `tipo`                          | `ALUNO` ou `PROFESSOR`                                                                               |
+| `:id` nas rotas                 | inteiro de 1 a 2.147.483.647, o maior valor do tipo `Int` no banco                                   |
+| `usuarioId`, `livroId` no corpo | número inteiro de 1 a 2.147.483.647; `"1"`, em texto, é recusado                                     |
+| filtros de empréstimos          | `status`: `ATIVO`, `ATRASADO` ou `DEVOLVIDO`; `usuarioId` e `livroId`: inteiros positivos            |
+| campos desconhecidos            | descartados; `quantidadeDisponivel` e as datas e o status do empréstimo, por exemplo, são do sistema |
 
 As mensagens saem em português (`z.locales.ptBR()`), e um campo que não foi enviado aparece como
 "Campo obrigatório".
@@ -285,7 +320,20 @@ teste.
 - **CommonJS** (`require`): com ESM, o Jest precisa de flag experimental e o `jest.mock` muda.
 - **ESLint 10 com `eslint.config.js`** (flat config), no lugar do `.eslintrc.json` da estrutura de
   exemplo do enunciado, que é o formato legado.
-- **`ATRASADO` calculado** pela entidade a partir da data prevista, sem rotina agendada.
+- **`ATRASADO` calculado** pela entidade a partir da data prevista, sem rotina agendada. O banco
+  guarda só `ATIVO` e `DEVOLVIDO`, e os casos de uso de leitura calculam o status para hoje. Por
+  isso o filtro `?status=` é aplicado no caso de uso, depois do cálculo: no banco, um empréstimo
+  atrasado ainda está como `ATIVO`. Para o volume de uma biblioteca escolar isso basta; com muitos
+  empréstimos, o filtro poderia virar uma consulta por data (`dataDevolucaoPrevista < hoje`).
+- **Relógio injetado** (`dateProvider`): nenhum caso de uso chama `new Date()` direto. Os testes
+  fixam o dia e adiantam o tempo, sem esperar e sem resultado que muda conforme a hora em que
+  rodam.
+- **Prazo em dias corridos a partir do momento do empréstimo**: emprestado em 10/12 às 10h, o
+  livro de um aluno vence em 17/12 às 10h e só fica atrasado depois disso. A soma é feita em UTC
+  (`somarDias`, em `domain/datas.js`), para o horário de verão não mudar a hora.
+- **Devolução como `PATCH /emprestimos/:id/devolucao`**: altera parte de um empréstimo que já
+  existe (status e data da devolução). Um `DELETE` apagaria o histórico, e um `PUT` exigiria
+  mandar o empréstimo inteiro.
 - **Erros sem HTTP**: o domínio lança erros semânticos e o `errorHandler` traduz em status code.
 - **Empréstimo e devolução atômicos**, dentro do repository (`$transaction`).
 - **`app.js` separado de `server.js`**: o Supertest usa a app sem abrir porta.
