@@ -18,9 +18,9 @@ class PrismaEmprestimoRepository extends EmprestimoRepository {
     return registro ? paraDominio(registro) : null;
   }
 
-  async listar({ status, usuarioId, livroId } = {}) {
+  async listar({ usuarioId, livroId } = {}) {
     const registros = await this.prisma.emprestimo.findMany({
-      where: { status, usuarioId, livroId },
+      where: { usuarioId, livroId },
       orderBy: { id: 'asc' },
     });
     return registros.map(paraDominio);
