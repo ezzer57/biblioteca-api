@@ -163,4 +163,31 @@ describe('RealizarEmprestimo', () => {
       'Nenhum criador de empréstimo configurado para o tipo PROFESSOR',
     );
   });
+
+  // Desenvolvida com TDD: estes testes foram escritos antes da implementação.
+  describe('RN03: usuário com empréstimo atrasado não pode pegar outro livro', () => {
+    it('não empresta a quem tem um empréstimo atrasado', async () => {
+      dependencias.emprestimoRepository.listarEmAbertoPorUsuario.mockResolvedValue([
+        emprestimoQueVenceEm(-1),
+      ]);
+
+      const resultado = realizarEmprestimo.executar({ usuarioId: 1, livroId: 1 });
+
+      await expect(resultado).rejects.toThrow(BusinessRuleError);
+      await expect(resultado).rejects.toThrow('Usuário possui empréstimo atrasado');
+      expect(dependencias.emprestimoRepository.registrarEmprestimo).not.toHaveBeenCalled();
+    });
+
+    it('confere o atraso (RN03) antes do limite de empréstimos (RN01)', async () => {
+      dependencias.emprestimoRepository.listarEmAbertoPorUsuario.mockResolvedValue([
+        emprestimoQueVenceEm(-2, 1),
+        emprestimoQueVenceEm(3, 2),
+        emprestimoQueVenceEm(5, 3),
+      ]);
+
+      await expect(realizarEmprestimo.executar({ usuarioId: 1, livroId: 1 })).rejects.toThrow(
+        'Usuário possui empréstimo atrasado',
+      );
+    });
+  });
 });
