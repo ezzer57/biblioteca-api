@@ -1,18 +1,21 @@
 const { Router } = require('express');
+const { buildLivroRoutes } = require('./livroRoutes');
+const { buildUsuarioRoutes } = require('./usuarioRoutes');
 
 /**
- * Reúne as rotas de todos os recursos da API.
+ * Reúne as rotas de todos os recursos da API. Cada recurso tem seu arquivo nesta pasta e
+ * recebe o controller já montado pelo container.
  *
- * Cada recurso terá seu próprio arquivo nesta pasta, recebendo o controller já montado
- * pelo container. Exemplo do que entra aqui na Fase 1:
- *
- *   router.use(buildLivroRoutes(container.livroController));
- *
- * @param {object} _container dependências montadas em src/container.js (usadas a partir da Fase 1)
+ * @param {{ livroController: object, usuarioController: object }} container dependências
+ *   montadas em src/container.js
  * @returns {import('express').Router}
  */
-function buildRoutes(_container) {
+function buildRoutes(container) {
   const router = Router();
+
+  router.use(buildLivroRoutes(container.livroController));
+  router.use(buildUsuarioRoutes(container.usuarioController));
+
   return router;
 }
 

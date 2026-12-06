@@ -1,7 +1,7 @@
 # Diagrama de arquitetura
 
-> Rascunho da Fase 0. Antes da entrega, conferir contra a estrutura de pastas real e exportar em
-> PNG para esta pasta.
+> Atualizado na Fase 1. Antes da entrega, conferir contra a estrutura de pastas real e exportar
+> em PNG para esta pasta.
 
 ## Camadas e dependências
 
@@ -28,7 +28,8 @@ flowchart TB
 
     subgraph infrastructure["infrastructure"]
         direction LR
-        prismaRepos["repositories<br/>PrismaLivroRepository, ..."] --> database["database<br/>Singleton do PrismaClient"]
+        prismaRepos["repositories/prisma<br/>PrismaLivroRepository, ..."] --> database["database<br/>Singleton do PrismaClient"]
+        memoriaRepos["repositories/memoria<br/>InMemoryLivroRepository, ...<br/>(testes de integração)"]
     end
 
     sqlite[("SQLite")]
@@ -41,6 +42,7 @@ flowchart TB
     usecases --> contratos
     usecases --> erros
     prismaRepos -. implementa .-> contratos
+    memoriaRepos -. implementa .-> contratos
     database --> sqlite
     container -. monta e injeta .-> controllers
     container -. monta e injeta .-> usecases
