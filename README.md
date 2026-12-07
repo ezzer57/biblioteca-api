@@ -4,9 +4,10 @@ API RESTful para gerenciar o empréstimo de livros de uma biblioteca escolar. Tr
 disciplina, aplicando princípios SOLID, padrões de projeto (GoF e GRASP), Clean Architecture,
 Domain-Driven Design, testes com TDD e documentação com Swagger.
 
-> **Andamento:** Fases 1 e 2 concluídas: CRUD de livros e usuários e o ciclo dos empréstimos
-> (emprestar, devolver, listar e buscar), com SQLite (Prisma), validação com Zod, tratamento de
-> erros e testes. A documentação Swagger (Fase 3) está em desenvolvimento.
+> **Andamento:** Fases 1 a 3 concluídas: CRUD de livros e usuários, o ciclo dos empréstimos
+> (emprestar, devolver, listar e buscar) com SQLite (Prisma), validação com Zod, tratamento de
+> erros, testes, documentação Swagger, justificativa dos padrões e diagramas. Falta a revisão
+> final antes da entrega (Fase 4).
 
 ## Integrantes
 
@@ -55,6 +56,9 @@ Princípios GRASP também presentes: **Controller** (os controllers recebem os e
 política de prazo, sem `if` por tipo) e **Low Coupling** (dependências injetadas pelo
 `container.js`).
 
+Justificativa completa de cada padrão (o problema, a alternativa considerada e trechos do
+código), além de GRASP e SOLID: [docs/padroes-de-projeto.md](docs/padroes-de-projeto.md).
+
 ## Como rodar o projeto
 
 Pré-requisitos: [Node.js](https://nodejs.org) 20.19+, 22.13+ ou 24+ (recomendado: a versão LTS mais recente) e npm.
@@ -71,15 +75,16 @@ banco SQLite em `prisma/dev.db`.
 
 A API sobe em `http://localhost:3000`. Para conferir se está no ar: `GET http://localhost:3000/health`.
 
-| Script                                    | O que faz                                                         |
-| ----------------------------------------- | ----------------------------------------------------------------- |
-| `npm start`                               | sobe a API                                                        |
-| `npm run dev`                             | sobe a API e reinicia a cada alteração                            |
-| `npm run db:seed`                         | cadastra livros e usuários de exemplo (rodar de novo não duplica) |
-| `npm run db:migrate`                      | cria uma migration depois de alterar o `prisma/schema.prisma`     |
-| `npm run db:studio`                       | abre o Prisma Studio, para ver e editar os dados no navegador     |
-| `npm run lint` / `npm run lint:fix`       | verifica / corrige o código com o ESLint                          |
-| `npm run format` / `npm run format:check` | formata / verifica a formatação com o Prettier                    |
+| Script                                    | O que faz                                                               |
+| ----------------------------------------- | ----------------------------------------------------------------------- |
+| `npm start`                               | sobe a API                                                              |
+| `npm run dev`                             | sobe a API e reinicia a cada alteração                                  |
+| `npm run db:seed`                         | cadastra livros e usuários de exemplo (rodar de novo não duplica)       |
+| `npm run db:migrate`                      | cria uma migration depois de alterar o `prisma/schema.prisma`           |
+| `npm run db:studio`                       | abre o Prisma Studio, para ver e editar os dados no navegador           |
+| `npm run swagger`                         | gera de novo o `swagger.json` a partir das rotas (veja a seção Swagger) |
+| `npm run lint` / `npm run lint:fix`       | verifica / corrige o código com o ESLint                                |
+| `npm run format` / `npm run format:check` | formata / verifica a formatação com o Prettier                          |
 
 ## Como rodar os testes
 
@@ -95,19 +100,34 @@ npm run test:coverage
   casos de uso e tratamento de erros. Usam os repositories em memória, então não precisam de
   banco. Os de empréstimos recebem um relógio falso no lugar da data do sistema, para adiantar
   os dias e ver um empréstimo atrasar.
+- **Documentação** (`tests/integration/swagger.test.js`): confere que toda rota da API está no
+  Swagger, que o `swagger.json` está atualizado e que os exemplos de resposta documentados,
+  inclusive todos os de erro, são iguais ao que a API devolve.
 
 O `test:coverage` gera o relatório em `coverage/` e **falha se a cobertura ficar abaixo de 40%**,
 o mínimo exigido.
 
 ## Documentação da API (Swagger)
 
-Com a API rodando: `http://localhost:3000/api-docs` (disponível a partir da Fase 3).
+Com a API rodando, a documentação fica em **`http://localhost:3000/api-docs`**: cada endpoint
+com descrição, parâmetros, corpo, respostas e exemplos, inclusive dos erros. O botão
+**Try it out** chama a API pela própria página. O documento OpenAPI puro fica em
+`http://localhost:3000/api-docs.json`, para importar no Postman ou em outra ferramenta.
 
-| Recurso     | Endpoints                                                                                           | Situação |
-| ----------- | --------------------------------------------------------------------------------------------------- | -------- |
-| Livros      | `GET /livros`, `GET /livros/:id`, `POST /livros`, `PUT /livros/:id`, `DELETE /livros/:id`           | pronto   |
-| Usuários    | `GET /usuarios`, `GET /usuarios/:id`, `POST /usuarios`, `PUT /usuarios/:id`, `DELETE /usuarios/:id` | pronto   |
-| Empréstimos | `POST /emprestimos`, `GET /emprestimos`, `GET /emprestimos/:id`, `PATCH /emprestimos/:id/devolucao` | pronto   |
+| Recurso     | Endpoints                                                                                           |
+| ----------- | --------------------------------------------------------------------------------------------------- |
+| Livros      | `GET /livros`, `GET /livros/:id`, `POST /livros`, `PUT /livros/:id`, `DELETE /livros/:id`           |
+| Usuários    | `GET /usuarios`, `GET /usuarios/:id`, `POST /usuarios`, `PUT /usuarios/:id`, `DELETE /usuarios/:id` |
+| Empréstimos | `POST /emprestimos`, `GET /emprestimos`, `GET /emprestimos/:id`, `PATCH /emprestimos/:id/devolucao` |
+| Saúde       | `GET /health`                                                                                       |
+
+Como a documentação é gerada: o
+[swagger-autogen](https://www.npmjs.com/package/swagger-autogen) lê as rotas a partir do
+`src/app.js`, junto com os comentários `#swagger` dentro de cada rota (em
+`src/interfaces/routes/`). Schemas, exemplos e respostas reaproveitadas ficam em
+`scripts/swagger/documento.js`. O resultado é o `swagger.json` da raiz, versionado com o código
+e servido pelo `swagger-ui-express`. Depois de mudar uma rota ou a documentação, rode
+`npm run swagger`: um teste falha se o `swagger.json` ficar desatualizado.
 
 Status codes, filtros e regras de validação de cada endpoint: [docs/modelagem.md](docs/modelagem.md#endpoints).
 
@@ -137,18 +157,22 @@ src/
 └── server.js             # sobe o servidor HTTP
 tests/
 ├── unit/                 # domínio, casos de uso e peças isoladas, com mocks
-├── integration/          # rotas HTTP com Supertest
+├── integration/          # rotas HTTP com Supertest e a documentação Swagger
 └── helpers/              # dados de exemplo usados pelos testes
 prisma/                   # schema, migrations e seed do banco SQLite
 scripts/                  # prepara o .env e o banco antes de subir a API
-docs/                     # modelagem, diagramas e justificativas
+└── swagger/              # gera o swagger.json (npm run swagger)
+docs/                     # modelagem, padrões de projeto e diagramas
+└── imagens/              # diagramas exportados em PNG
+swagger.json              # documento OpenAPI servido em /api-docs (gerado)
 ```
 
 Regra de dependência: `interfaces` depende de `application`, que depende de `domain`. A
 `infrastructure` implementa os contratos do `domain`, e o `domain` não depende de nenhuma outra
 camada.
 
-Diagramas: [classes](docs/diagrama-classes.md) e [arquitetura](docs/diagrama-arquitetura.md).
+Diagramas: [classes](docs/diagrama-classes.md) e [arquitetura](docs/diagrama-arquitetura.md),
+também em PNG na pasta [docs/imagens](docs/imagens).
 
 ## Desenvolvimento com TDD
 
