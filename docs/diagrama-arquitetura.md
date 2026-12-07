@@ -1,6 +1,6 @@
 # Diagrama de arquitetura
 
-> Atualizado na Fase 1. Antes da entrega, conferir contra a estrutura de pastas real e exportar
+> Atualizado na Fase 2. Antes da entrega, conferir contra a estrutura de pastas real e exportar
 > em PNG para esta pasta.
 
 ## Camadas e dependências
@@ -64,16 +64,26 @@ sequenceDiagram
     participant Ct as EmprestimoController
     participant UC as RealizarEmprestimo
     participant Repo as Repositories (contratos)
+    participant L as Livro
     participant F as CriadorEmprestimo
+    participant S as PrazoDevolucaoStrategy
 
     C->>R: POST /emprestimos com usuarioId e livroId
     R->>Ct: corpo validado
     Ct->>UC: executar(usuarioId, livroId)
-    UC->>Repo: busca usuário, livro e empréstimos em aberto
-    UC->>UC: verifica RN03, RN01 e RN05
+    UC->>Repo: busca usuário, livro e empréstimos em aberto do usuário
+    UC->>UC: verifica RN03 (atraso) e RN01 (limite de 3)
+    UC->>L: emprestar()
+    L-->>UC: um exemplar a menos (RN05 e RN04)
     UC->>F: criar(usuario, livro, hoje)
-    F-->>UC: empréstimo com o prazo da Strategy (RN02)
-    UC->>Repo: registrarEmprestimo (empréstimo e estoque, RN04)
-    UC-->>Ct: empréstimo criado
-    Ct-->>C: 201 Created
+    F->>S: calcularDataPrevista(hoje)
+    S-->>F: hoje + 7 ou 14 dias (RN02)
+    F-->>UC: empréstimo ATIVO
+    UC->>Repo: registrarEmprestimo (empréstimo e estoque na mesma transação)
+    UC-->>Ct: empréstimo gravado, com id
+    Ct-->>C: 201 Created, com o cabeçalho Location
 ```
+
+Se uma regra não é cumprida (RN03, RN01 ou RN05), o caso de uso ou o `Livro` lança
+`BusinessRuleError` antes de qualquer gravação, e o `errorHandler` responde 422. A Strategy que
+calcula o prazo é a que o criador do tipo do usuário escolheu (Factory Method).
