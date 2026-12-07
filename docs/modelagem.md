@@ -259,8 +259,9 @@ listagem é aplicado depois desse cálculo.
 | GET    | `/emprestimos/:id`           | `BuscarEmprestimo`   | 200     | 400, 404           |
 | PATCH  | `/emprestimos/:id/devolucao` | `DevolverEmprestimo` | 200     | 400, 404, 422      |
 
-Todos os endpoints podem responder 500 (erro inesperado), e isso também vai para o Swagger. Nas
-rotas com `:id`, o 400 indica um id que não é inteiro positivo.
+Todos os endpoints podem responder 500 (erro inesperado). Tudo isso está documentado no Swagger
+(`/api-docs`), com exemplos de cada resposta. Nas rotas com `:id`, o 400 indica um id que não é
+inteiro positivo.
 
 - `POST` responde 201 com o recurso criado e o cabeçalho `Location` (ex.: `/livros/1`).
 - `DELETE` responde 204, sem corpo.

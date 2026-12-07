@@ -1,4 +1,6 @@
 const express = require('express');
+const swaggerUi = require('swagger-ui-express');
+const documentacao = require('../swagger.json');
 const { buildRoutes } = require('./interfaces/routes');
 const { notFound } = require('./interfaces/middlewares/notFound');
 const { errorHandler } = require('./interfaces/middlewares/errorHandler');
@@ -18,12 +20,29 @@ function createApp(container) {
   app.use(express.json());
 
   app.get('/health', (req, res) => {
+    /*
+      #swagger.tags = ['Saúde']
+      #swagger.summary = 'Verifica se a API está no ar'
+      #swagger.description = 'Não consulta o banco: responde assim que o servidor está de pé.'
+      #swagger.responses[200] = { $ref: '#/components/responses/Saude' }
+    */
     res.status(200).json({ status: 'ok' });
   });
 
-  app.use(buildRoutes(container));
+  // Documentação: a interface do Swagger em /api-docs e o documento OpenAPI em /api-docs.json
+  // (para importar no Postman, por exemplo). O swagger.json é gerado por `npm run swagger`.
+  // Fica antes das rotas da API: registrado depois delas, o swagger-autogen deixa de lê-las.
+  app.get('/api-docs.json', (req, res) => {
+    // #swagger.ignore = true
+    res.status(200).json(documentacao);
+  });
+  app.use(
+    '/api-docs',
+    swaggerUi.serve,
+    swaggerUi.setup(documentacao, { customSiteTitle: 'Biblioteca API - documentação' }),
+  );
 
-  // Fase 3: documentação Swagger em /api-docs.
+  app.use(buildRoutes(container));
 
   // Sempre por último: rota inexistente (404) e o tratamento de erros, que recebe os erros
   // de tudo o que vem antes.

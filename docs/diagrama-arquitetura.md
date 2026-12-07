@@ -1,7 +1,7 @@
 # Diagrama de arquitetura
 
-> Atualizado na Fase 2. Antes da entrega, conferir contra a estrutura de pastas real e exportar
-> em PNG para esta pasta.
+> Atualizado na Fase 3 e conferido contra o código. Os diagramas são escritos em Mermaid, que o
+> GitHub desenha direto nesta página; cada um também está em PNG na pasta [imagens](imagens).
 
 ## Camadas e dependências
 
@@ -12,6 +12,7 @@ flowchart TB
     subgraph interfaces["interfaces: Express"]
         direction LR
         routes["routes"] --> middlewares["middlewares<br/>validate (Zod), errorHandler"] --> controllers["controllers"]
+        docs["/api-docs<br/>Swagger UI e swagger.json"]
     end
 
     subgraph application["application"]
@@ -36,6 +37,7 @@ flowchart TB
     container{{"container.js<br/>Composition Root"}}
 
     cliente --> routes
+    cliente --> docs
     controllers --> usecases
     usecases --> entities
     usecases --> padroes
@@ -49,10 +51,13 @@ flowchart TB
     container -. monta e injeta .-> prismaRepos
 ```
 
+PNG: [imagens/arquitetura-camadas.png](imagens/arquitetura-camadas.png)
+
 Regra de dependência: as setas sólidas apontam para quem é chamado. `interfaces` depende de
 `application`, que depende de `domain`. A `infrastructure` implementa os contratos definidos no
 `domain`, e o `domain` não depende de nenhuma outra camada nem de framework. Só o `container.js`
-conhece as classes concretas e faz a ligação entre elas.
+conhece as classes concretas e faz a ligação entre elas. A documentação em `/api-docs` é
+servida pelo `app.js` a partir do `swagger.json`, que `npm run swagger` gera lendo as rotas.
 
 ## Fluxo de uma requisição: `POST /emprestimos`
 
@@ -83,6 +88,8 @@ sequenceDiagram
     UC-->>Ct: empréstimo gravado, com id
     Ct-->>C: 201 Created, com o cabeçalho Location
 ```
+
+PNG: [imagens/arquitetura-fluxo-emprestimo.png](imagens/arquitetura-fluxo-emprestimo.png)
 
 Se uma regra não é cumprida (RN03, RN01 ou RN05), o caso de uso ou o `Livro` lança
 `BusinessRuleError` antes de qualquer gravação, e o `errorHandler` responde 422. A Strategy que
