@@ -1,0 +1,1790 @@
+{
+  "openapi": "3.0.0",
+  "info": {
+    "title": "Biblioteca API",
+    "version": "0.1.0",
+    "description": "API RESTful para gerenciar o empréstimo de livros de uma biblioteca escolar: acervo,\nusuários (alunos e professores) e empréstimos, com as regras de negócio RN01 a RN08.\n\nTodos os erros têm o mesmo formato: `{ erro, mensagem, detalhes }`. O campo `detalhes`\nsó vem preenchido no 400 da validação de entrada, com um item por campo inválido.\n\nCódigos usados: 200 e 201 (sucesso), 204 (removido, sem corpo), 400 (entrada inválida),\n404 (não encontrado), 409 (conflito: dado repetido ou registro em uso), 422 (regra de\nnegócio violada) e 500 (erro inesperado, sem detalhes internos)."
+  },
+  "servers": [
+    {
+      "url": "/",
+      "description": "API em execução"
+    }
+  ],
+  "tags": [
+    {
+      "name": "Livros",
+      "description": "Acervo: cadastro e consulta de livros e do estoque de exemplares."
+    },
+    {
+      "name": "Usuários",
+      "description": "Alunos e professores que pegam livros emprestados."
+    },
+    {
+      "name": "Empréstimos",
+      "description": "Empréstimo, devolução e consulta, com as regras RN01 a RN06."
+    },
+    {
+      "name": "Saúde",
+      "description": "Verificação de que a API está no ar."
+    }
+  ],
+  "paths": {
+    "/health": {
+      "get": {
+        "tags": [
+          "Saúde"
+        ],
+        "summary": "Verifica se a API está no ar",
+        "description": "Não consulta o banco: responde assim que o servidor está de pé.",
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/Saude"
+          }
+        }
+      }
+    },
+    "/livros": {
+      "get": {
+        "tags": [
+          "Livros"
+        ],
+        "summary": "Lista os livros",
+        "description": "Filtros opcionais e combináveis. Cada um procura um trecho do texto, sem diferenciar maiúsculas.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/FiltroTitulo"
+          },
+          {
+            "$ref": "#/components/parameters/FiltroAutor"
+          },
+          {
+            "$ref": "#/components/parameters/FiltroCategoria"
+          }
+        ],
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/ListaDeLivros"
+          },
+          "400": {
+            "$ref": "#/components/responses/ErroNosFiltros"
+          },
+          "500": {
+            "$ref": "#/components/responses/ErroInterno"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Livros"
+        ],
+        "summary": "Cadastra um livro",
+        "description": "A quantidade disponível começa igual à total. O ISBN não pode repetir (RN07).",
+        "responses": {
+          "201": {
+            "$ref": "#/components/responses/LivroCriado"
+          },
+          "400": {
+            "$ref": "#/components/responses/ErroDeValidacaoLivro"
+          },
+          "409": {
+            "$ref": "#/components/responses/IsbnRepetido"
+          },
+          "500": {
+            "$ref": "#/components/responses/ErroInterno"
+          }
+        },
+        "requestBody": {
+          "$ref": "#/components/requestBodies/LivroEntrada"
+        }
+      }
+    },
+    "/livros/{id}": {
+      "get": {
+        "tags": [
+          "Livros"
+        ],
+        "summary": "Busca um livro pelo id",
+        "description": "Inclui quantos exemplares estão disponíveis agora.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 2147483647,
+              "example": 1
+            },
+            "description": "Id do livro"
+          }
+        ],
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/Livro"
+          },
+          "400": {
+            "$ref": "#/components/responses/ErroDeValidacaoId"
+          },
+          "404": {
+            "$ref": "#/components/responses/LivroNaoEncontrado"
+          },
+          "500": {
+            "$ref": "#/components/responses/ErroInterno"
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Livros"
+        ],
+        "summary": "Atualiza todos os dados de um livro",
+        "description": "Substitui título, autor, ISBN, categoria e quantidade total. A quantidade disponível é recalculada a partir dos exemplares emprestados, e a total não pode ficar menor que eles.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 2147483647,
+              "example": 1
+            },
+            "description": "Id do livro"
+          }
+        ],
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/Livro"
+          },
+          "400": {
+            "$ref": "#/components/responses/ErroDeValidacaoLivro"
+          },
+          "404": {
+            "$ref": "#/components/responses/LivroNaoEncontrado"
+          },
+          "409": {
+            "$ref": "#/components/responses/IsbnRepetido"
+          },
+          "422": {
+            "$ref": "#/components/responses/TotalMenorQueEmprestados"
+          },
+          "500": {
+            "$ref": "#/components/responses/ErroInterno"
+          }
+        },
+        "requestBody": {
+          "$ref": "#/components/requestBodies/LivroEntrada"
+        }
+      },
+      "delete": {
+        "tags": [
+          "Livros"
+        ],
+        "summary": "Remove um livro",
+        "description": "Só remove livros sem empréstimos registrados, mesmo os já devolvidos (RN08).",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 2147483647,
+              "example": 1
+            },
+            "description": "Id do livro"
+          }
+        ],
+        "responses": {
+          "204": {
+            "$ref": "#/components/responses/SemConteudo"
+          },
+          "400": {
+            "$ref": "#/components/responses/ErroDeValidacaoId"
+          },
+          "404": {
+            "$ref": "#/components/responses/LivroNaoEncontrado"
+          },
+          "409": {
+            "$ref": "#/components/responses/LivroComEmprestimos"
+          },
+          "500": {
+            "$ref": "#/components/responses/ErroInterno"
+          }
+        }
+      }
+    },
+    "/usuarios": {
+      "get": {
+        "tags": [
+          "Usuários"
+        ],
+        "summary": "Lista os usuários",
+        "description": "Filtros opcionais e combináveis: trecho do nome e tipo de usuário.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/FiltroNome"
+          },
+          {
+            "$ref": "#/components/parameters/FiltroTipo"
+          }
+        ],
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/ListaDeUsuarios"
+          },
+          "400": {
+            "$ref": "#/components/responses/ErroNosFiltros"
+          },
+          "500": {
+            "$ref": "#/components/responses/ErroInterno"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Usuários"
+        ],
+        "summary": "Cadastra um usuário",
+        "description": "Matrícula e e-mail não podem repetir (RN07). O e-mail é guardado em minúsculas.",
+        "responses": {
+          "201": {
+            "$ref": "#/components/responses/UsuarioCriado"
+          },
+          "400": {
+            "$ref": "#/components/responses/ErroDeValidacaoUsuario"
+          },
+          "409": {
+            "$ref": "#/components/responses/MatriculaOuEmailRepetido"
+          },
+          "500": {
+            "$ref": "#/components/responses/ErroInterno"
+          }
+        },
+        "requestBody": {
+          "$ref": "#/components/requestBodies/UsuarioEntrada"
+        }
+      }
+    },
+    "/usuarios/{id}": {
+      "get": {
+        "tags": [
+          "Usuários"
+        ],
+        "summary": "Busca um usuário pelo id",
+        "description": "Devolve os dados do usuário, incluindo o tipo, que define o prazo dos empréstimos.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 2147483647,
+              "example": 1
+            },
+            "description": "Id do usuário"
+          }
+        ],
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/Usuario"
+          },
+          "400": {
+            "$ref": "#/components/responses/ErroDeValidacaoId"
+          },
+          "404": {
+            "$ref": "#/components/responses/UsuarioNaoEncontrado"
+          },
+          "500": {
+            "$ref": "#/components/responses/ErroInterno"
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Usuários"
+        ],
+        "summary": "Atualiza todos os dados de um usuário",
+        "description": "Substitui nome, matrícula, e-mail e tipo. Mudar o tipo não altera o prazo dos empréstimos já feitos.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 2147483647,
+              "example": 1
+            },
+            "description": "Id do usuário"
+          }
+        ],
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/Usuario"
+          },
+          "400": {
+            "$ref": "#/components/responses/ErroDeValidacaoUsuario"
+          },
+          "404": {
+            "$ref": "#/components/responses/UsuarioNaoEncontrado"
+          },
+          "409": {
+            "$ref": "#/components/responses/MatriculaOuEmailRepetido"
+          },
+          "500": {
+            "$ref": "#/components/responses/ErroInterno"
+          }
+        },
+        "requestBody": {
+          "$ref": "#/components/requestBodies/UsuarioEntrada"
+        }
+      },
+      "delete": {
+        "tags": [
+          "Usuários"
+        ],
+        "summary": "Remove um usuário",
+        "description": "Só remove usuários sem empréstimos registrados, mesmo os já devolvidos (RN08).",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 2147483647,
+              "example": 1
+            },
+            "description": "Id do usuário"
+          }
+        ],
+        "responses": {
+          "204": {
+            "$ref": "#/components/responses/SemConteudo"
+          },
+          "400": {
+            "$ref": "#/components/responses/ErroDeValidacaoId"
+          },
+          "404": {
+            "$ref": "#/components/responses/UsuarioNaoEncontrado"
+          },
+          "409": {
+            "$ref": "#/components/responses/UsuarioComEmprestimos"
+          },
+          "500": {
+            "$ref": "#/components/responses/ErroInterno"
+          }
+        }
+      }
+    },
+    "/emprestimos": {
+      "get": {
+        "tags": [
+          "Empréstimos"
+        ],
+        "summary": "Lista os empréstimos",
+        "description": "O status de cada empréstimo é calculado para hoje: um empréstimo em aberto cuja devolução prevista já passou aparece como ATRASADO. Filtros opcionais e combináveis.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/FiltroStatus"
+          },
+          {
+            "$ref": "#/components/parameters/FiltroUsuarioId"
+          },
+          {
+            "$ref": "#/components/parameters/FiltroLivroId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/ListaDeEmprestimos"
+          },
+          "400": {
+            "$ref": "#/components/responses/ErroNosFiltros"
+          },
+          "500": {
+            "$ref": "#/components/responses/ErroInterno"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Empréstimos"
+        ],
+        "summary": "Empresta um livro a um usuário",
+        "description": "Confere, nesta ordem: o usuário e o livro existem; o usuário não tem empréstimo atrasado (RN03); tem menos de 3 em aberto (RN01); o livro tem exemplar disponível (RN05). O prazo depende do tipo de usuário (RN02): 7 dias para aluno e 14 para professor. Um exemplar sai do estoque (RN04).",
+        "responses": {
+          "201": {
+            "$ref": "#/components/responses/EmprestimoCriado"
+          },
+          "400": {
+            "$ref": "#/components/responses/ErroDeValidacaoEmprestimo"
+          },
+          "404": {
+            "$ref": "#/components/responses/UsuarioOuLivroNaoEncontrado"
+          },
+          "422": {
+            "$ref": "#/components/responses/EmprestimoRecusado"
+          },
+          "500": {
+            "$ref": "#/components/responses/ErroInterno"
+          }
+        },
+        "requestBody": {
+          "$ref": "#/components/requestBodies/EmprestimoEntrada"
+        }
+      }
+    },
+    "/emprestimos/{id}": {
+      "get": {
+        "tags": [
+          "Empréstimos"
+        ],
+        "summary": "Busca um empréstimo pelo id",
+        "description": "Devolve o empréstimo com o status calculado para hoje (pode estar ATRASADO).",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 2147483647,
+              "example": 1
+            },
+            "description": "Id do empréstimo"
+          }
+        ],
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/Emprestimo"
+          },
+          "400": {
+            "$ref": "#/components/responses/ErroDeValidacaoId"
+          },
+          "404": {
+            "$ref": "#/components/responses/EmprestimoNaoEncontrado"
+          },
+          "500": {
+            "$ref": "#/components/responses/ErroInterno"
+          }
+        }
+      }
+    },
+    "/emprestimos/{id}/devolucao": {
+      "patch": {
+        "tags": [
+          "Empréstimos"
+        ],
+        "summary": "Registra a devolução",
+        "description": "Sem corpo. Marca o empréstimo como DEVOLVIDO com a data de hoje e devolve o exemplar ao estoque (RN04). Empréstimos atrasados também são aceitos. Cada empréstimo só pode ser devolvido uma vez (RN06).",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 2147483647,
+              "example": 1
+            },
+            "description": "Id do empréstimo"
+          }
+        ],
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/EmprestimoDevolvido"
+          },
+          "400": {
+            "$ref": "#/components/responses/ErroDeValidacaoId"
+          },
+          "404": {
+            "$ref": "#/components/responses/EmprestimoNaoEncontrado"
+          },
+          "422": {
+            "$ref": "#/components/responses/EmprestimoJaDevolvido"
+          },
+          "500": {
+            "$ref": "#/components/responses/ErroInterno"
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "parameters": {
+      "FiltroTitulo": {
+        "name": "titulo",
+        "in": "query",
+        "required": false,
+        "description": "Trecho do título, sem diferenciar maiúsculas. Ex.: `limpo`",
+        "schema": {
+          "type": "string"
+        }
+      },
+      "FiltroAutor": {
+        "name": "autor",
+        "in": "query",
+        "required": false,
+        "description": "Trecho do nome do autor. Ex.: `martin`",
+        "schema": {
+          "type": "string"
+        }
+      },
+      "FiltroCategoria": {
+        "name": "categoria",
+        "in": "query",
+        "required": false,
+        "description": "Trecho da categoria. Ex.: `programação`",
+        "schema": {
+          "type": "string"
+        }
+      },
+      "FiltroNome": {
+        "name": "nome",
+        "in": "query",
+        "required": false,
+        "description": "Trecho do nome, sem diferenciar maiúsculas. Ex.: `souza`",
+        "schema": {
+          "type": "string"
+        }
+      },
+      "FiltroTipo": {
+        "name": "tipo",
+        "in": "query",
+        "required": false,
+        "description": "Tipo de usuário",
+        "schema": {
+          "type": "string",
+          "enum": [
+            "ALUNO",
+            "PROFESSOR"
+          ]
+        }
+      },
+      "FiltroStatus": {
+        "name": "status",
+        "in": "query",
+        "required": false,
+        "description": "Status calculado para hoje",
+        "schema": {
+          "type": "string",
+          "enum": [
+            "ATIVO",
+            "DEVOLVIDO",
+            "ATRASADO"
+          ]
+        }
+      },
+      "FiltroUsuarioId": {
+        "name": "usuarioId",
+        "in": "query",
+        "required": false,
+        "description": "Só os empréstimos deste usuário",
+        "schema": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 2147483647
+        }
+      },
+      "FiltroLivroId": {
+        "name": "livroId",
+        "in": "query",
+        "required": false,
+        "description": "Só os empréstimos deste livro",
+        "schema": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 2147483647
+        }
+      }
+    },
+    "requestBodies": {
+      "LivroEntrada": {
+        "required": true,
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/LivroEntrada"
+            },
+            "example": {
+              "titulo": "Código Limpo",
+              "autor": "Robert C. Martin",
+              "isbn": "9788576082675",
+              "categoria": "Programação",
+              "quantidadeTotal": 3
+            }
+          }
+        }
+      },
+      "UsuarioEntrada": {
+        "required": true,
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/UsuarioEntrada"
+            },
+            "example": {
+              "nome": "Ana Souza",
+              "matricula": "2026001",
+              "email": "ana.souza@example.com",
+              "tipo": "ALUNO"
+            }
+          }
+        }
+      },
+      "EmprestimoEntrada": {
+        "required": true,
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/EmprestimoEntrada"
+            },
+            "example": {
+              "usuarioId": 1,
+              "livroId": 1
+            }
+          }
+        }
+      }
+    },
+    "responses": {
+      "Saude": {
+        "description": "A API está no ar.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "type": "object",
+              "properties": {
+                "status": {
+                  "type": "string",
+                  "example": "ok"
+                }
+              }
+            },
+            "example": {
+              "status": "ok"
+            }
+          }
+        }
+      },
+      "SemConteudo": {
+        "description": "Removido. A resposta não tem corpo."
+      },
+      "Livro": {
+        "description": "O livro.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Livro"
+            },
+            "example": {
+              "id": 1,
+              "titulo": "Código Limpo",
+              "autor": "Robert C. Martin",
+              "isbn": "9788576082675",
+              "categoria": "Programação",
+              "quantidadeTotal": 3,
+              "quantidadeDisponivel": 2
+            }
+          }
+        }
+      },
+      "LivroCriado": {
+        "description": "Livro cadastrado. A quantidade disponível começa igual à total.",
+        "headers": {
+          "Location": {
+            "description": "Endereço do livro criado",
+            "schema": {
+              "type": "string",
+              "example": "/livros/1"
+            }
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Livro"
+            },
+            "example": {
+              "id": 1,
+              "titulo": "Código Limpo",
+              "autor": "Robert C. Martin",
+              "isbn": "9788576082675",
+              "categoria": "Programação",
+              "quantidadeTotal": 3,
+              "quantidadeDisponivel": 3
+            }
+          }
+        }
+      },
+      "ListaDeLivros": {
+        "description": "Livros que combinam com os filtros (lista vazia se nenhum combinar).",
+        "content": {
+          "application/json": {
+            "schema": {
+              "type": "array",
+              "items": {
+                "$ref": "#/components/schemas/Livro"
+              }
+            },
+            "example": [
+              {
+                "id": 1,
+                "titulo": "Código Limpo",
+                "autor": "Robert C. Martin",
+                "isbn": "9788576082675",
+                "categoria": "Programação",
+                "quantidadeTotal": 3,
+                "quantidadeDisponivel": 2
+              },
+              {
+                "id": 2,
+                "titulo": "Domain-Driven Design",
+                "autor": "Eric Evans",
+                "isbn": "9780321125217",
+                "categoria": "Arquitetura de software",
+                "quantidadeTotal": 2,
+                "quantidadeDisponivel": 1
+              }
+            ]
+          }
+        }
+      },
+      "Usuario": {
+        "description": "O usuário.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Usuario"
+            },
+            "example": {
+              "id": 1,
+              "nome": "Ana Souza",
+              "matricula": "2026001",
+              "email": "ana.souza@example.com",
+              "tipo": "ALUNO"
+            }
+          }
+        }
+      },
+      "UsuarioCriado": {
+        "description": "Usuário cadastrado.",
+        "headers": {
+          "Location": {
+            "description": "Endereço do usuário criado",
+            "schema": {
+              "type": "string",
+              "example": "/usuarios/1"
+            }
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Usuario"
+            },
+            "example": {
+              "id": 1,
+              "nome": "Ana Souza",
+              "matricula": "2026001",
+              "email": "ana.souza@example.com",
+              "tipo": "ALUNO"
+            }
+          }
+        }
+      },
+      "ListaDeUsuarios": {
+        "description": "Usuários que combinam com os filtros (lista vazia se nenhum combinar).",
+        "content": {
+          "application/json": {
+            "schema": {
+              "type": "array",
+              "items": {
+                "$ref": "#/components/schemas/Usuario"
+              }
+            },
+            "example": [
+              {
+                "id": 1,
+                "nome": "Ana Souza",
+                "matricula": "2026001",
+                "email": "ana.souza@example.com",
+                "tipo": "ALUNO"
+              },
+              {
+                "id": 2,
+                "nome": "Bruno Lima",
+                "matricula": "2026002",
+                "email": "bruno.lima@example.com",
+                "tipo": "ALUNO"
+              },
+              {
+                "id": 3,
+                "nome": "Carla Mendes",
+                "matricula": "P1001",
+                "email": "carla.mendes@example.com",
+                "tipo": "PROFESSOR"
+              }
+            ]
+          }
+        }
+      },
+      "Emprestimo": {
+        "description": "O empréstimo, com o status calculado para hoje.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Emprestimo"
+            },
+            "examples": {
+              "ativo": {
+                "summary": "No prazo",
+                "value": {
+                  "id": 1,
+                  "usuarioId": 1,
+                  "livroId": 1,
+                  "dataEmprestimo": "2026-12-10T10:00:00.000Z",
+                  "dataDevolucaoPrevista": "2026-12-17T10:00:00.000Z",
+                  "dataDevolucao": null,
+                  "status": "ATIVO"
+                }
+              },
+              "atrasado": {
+                "summary": "Atrasado",
+                "value": {
+                  "id": 2,
+                  "usuarioId": 2,
+                  "livroId": 2,
+                  "dataEmprestimo": "2026-11-25T10:00:00.000Z",
+                  "dataDevolucaoPrevista": "2026-12-02T10:00:00.000Z",
+                  "dataDevolucao": null,
+                  "status": "ATRASADO"
+                }
+              }
+            }
+          }
+        }
+      },
+      "EmprestimoCriado": {
+        "description": "Empréstimo registrado e um exemplar a menos no estoque (RN04).",
+        "headers": {
+          "Location": {
+            "description": "Endereço do empréstimo criado",
+            "schema": {
+              "type": "string",
+              "example": "/emprestimos/1"
+            }
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Emprestimo"
+            },
+            "examples": {
+              "aluno": {
+                "summary": "Aluno: 7 dias de prazo",
+                "value": {
+                  "id": 1,
+                  "usuarioId": 1,
+                  "livroId": 1,
+                  "dataEmprestimo": "2026-12-10T10:00:00.000Z",
+                  "dataDevolucaoPrevista": "2026-12-17T10:00:00.000Z",
+                  "dataDevolucao": null,
+                  "status": "ATIVO"
+                }
+              },
+              "professor": {
+                "summary": "Professor: 14 dias de prazo",
+                "value": {
+                  "id": 1,
+                  "usuarioId": 3,
+                  "livroId": 1,
+                  "dataEmprestimo": "2026-12-10T10:00:00.000Z",
+                  "dataDevolucaoPrevista": "2026-12-24T10:00:00.000Z",
+                  "dataDevolucao": null,
+                  "status": "ATIVO"
+                }
+              }
+            }
+          }
+        }
+      },
+      "EmprestimoDevolvido": {
+        "description": "Devolução registrada com a data de hoje; o exemplar volta ao estoque (RN04).",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Emprestimo"
+            },
+            "example": {
+              "id": 1,
+              "usuarioId": 1,
+              "livroId": 1,
+              "dataEmprestimo": "2026-12-10T10:00:00.000Z",
+              "dataDevolucaoPrevista": "2026-12-17T10:00:00.000Z",
+              "dataDevolucao": "2026-12-15T09:30:00.000Z",
+              "status": "DEVOLVIDO"
+            }
+          }
+        }
+      },
+      "ListaDeEmprestimos": {
+        "description": "Empréstimos que combinam com os filtros, com o status calculado para hoje.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "type": "array",
+              "items": {
+                "$ref": "#/components/schemas/Emprestimo"
+              }
+            },
+            "example": [
+              {
+                "id": 1,
+                "usuarioId": 1,
+                "livroId": 1,
+                "dataEmprestimo": "2026-12-10T10:00:00.000Z",
+                "dataDevolucaoPrevista": "2026-12-17T10:00:00.000Z",
+                "dataDevolucao": null,
+                "status": "ATIVO"
+              },
+              {
+                "id": 2,
+                "usuarioId": 2,
+                "livroId": 2,
+                "dataEmprestimo": "2026-11-25T10:00:00.000Z",
+                "dataDevolucaoPrevista": "2026-12-02T10:00:00.000Z",
+                "dataDevolucao": null,
+                "status": "ATRASADO"
+              },
+              {
+                "id": 3,
+                "usuarioId": 1,
+                "livroId": 1,
+                "dataEmprestimo": "2026-12-10T10:00:00.000Z",
+                "dataDevolucaoPrevista": "2026-12-17T10:00:00.000Z",
+                "dataDevolucao": "2026-12-15T09:30:00.000Z",
+                "status": "DEVOLVIDO"
+              }
+            ]
+          }
+        }
+      },
+      "ErroDeValidacaoLivro": {
+        "description": "Dados inválidos.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Erro"
+            },
+            "examples": {
+              "corpo": {
+                "summary": "Campos inválidos no corpo",
+                "value": {
+                  "erro": "ValidationError",
+                  "mensagem": "A requisição tem dados inválidos",
+                  "detalhes": [
+                    {
+                      "campo": "titulo",
+                      "local": "body",
+                      "mensagem": "Não pode ficar vazio"
+                    },
+                    {
+                      "campo": "isbn",
+                      "local": "body",
+                      "mensagem": "Deve ter 10 ou 13 dígitos, sem traços (no ISBN-10, o último pode ser X)"
+                    },
+                    {
+                      "campo": "quantidadeTotal",
+                      "local": "body",
+                      "mensagem": "Campo obrigatório"
+                    }
+                  ]
+                }
+              },
+              "id": {
+                "summary": "Id inválido (só no PUT)",
+                "value": {
+                  "erro": "ValidationError",
+                  "mensagem": "A requisição tem dados inválidos",
+                  "detalhes": [
+                    {
+                      "campo": "id",
+                      "local": "params",
+                      "mensagem": "O id deve ser um número inteiro positivo"
+                    }
+                  ]
+                }
+              },
+              "json": {
+                "summary": "JSON malformado",
+                "value": {
+                  "erro": "ValidationError",
+                  "mensagem": "O corpo da requisição não é um JSON válido",
+                  "detalhes": []
+                }
+              }
+            }
+          }
+        }
+      },
+      "ErroDeValidacaoUsuario": {
+        "description": "Dados inválidos.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Erro"
+            },
+            "examples": {
+              "corpo": {
+                "summary": "Campos inválidos no corpo",
+                "value": {
+                  "erro": "ValidationError",
+                  "mensagem": "A requisição tem dados inválidos",
+                  "detalhes": [
+                    {
+                      "campo": "email",
+                      "local": "body",
+                      "mensagem": "E-mail inválido"
+                    },
+                    {
+                      "campo": "tipo",
+                      "local": "body",
+                      "mensagem": "Opção inválida: esperava uma das seguintes opções: \"ALUNO\"|\"PROFESSOR\""
+                    }
+                  ]
+                }
+              },
+              "id": {
+                "summary": "Id inválido (só no PUT)",
+                "value": {
+                  "erro": "ValidationError",
+                  "mensagem": "A requisição tem dados inválidos",
+                  "detalhes": [
+                    {
+                      "campo": "id",
+                      "local": "params",
+                      "mensagem": "O id deve ser um número inteiro positivo"
+                    }
+                  ]
+                }
+              },
+              "json": {
+                "summary": "JSON malformado",
+                "value": {
+                  "erro": "ValidationError",
+                  "mensagem": "O corpo da requisição não é um JSON válido",
+                  "detalhes": []
+                }
+              }
+            }
+          }
+        }
+      },
+      "ErroDeValidacaoEmprestimo": {
+        "description": "Dados inválidos.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Erro"
+            },
+            "examples": {
+              "corpo": {
+                "summary": "Campos inválidos no corpo",
+                "value": {
+                  "erro": "ValidationError",
+                  "mensagem": "A requisição tem dados inválidos",
+                  "detalhes": [
+                    {
+                      "campo": "usuarioId",
+                      "local": "body",
+                      "mensagem": "Campo obrigatório"
+                    },
+                    {
+                      "campo": "livroId",
+                      "local": "body",
+                      "mensagem": "Deve ser um número inteiro positivo"
+                    }
+                  ]
+                }
+              },
+              "json": {
+                "summary": "JSON malformado",
+                "value": {
+                  "erro": "ValidationError",
+                  "mensagem": "O corpo da requisição não é um JSON válido",
+                  "detalhes": []
+                }
+              }
+            }
+          }
+        }
+      },
+      "ErroDeValidacaoId": {
+        "description": "O id não é um número inteiro positivo.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Erro"
+            },
+            "examples": {
+              "id": {
+                "summary": "Id inválido",
+                "value": {
+                  "erro": "ValidationError",
+                  "mensagem": "A requisição tem dados inválidos",
+                  "detalhes": [
+                    {
+                      "campo": "id",
+                      "local": "params",
+                      "mensagem": "O id deve ser um número inteiro positivo"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      },
+      "ErroNosFiltros": {
+        "description": "Filtro inválido na query string.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Erro"
+            },
+            "examples": {
+              "repetido": {
+                "summary": "Filtro repetido (?titulo=a&titulo=b)",
+                "value": {
+                  "erro": "ValidationError",
+                  "mensagem": "A requisição tem dados inválidos",
+                  "detalhes": [
+                    {
+                      "campo": "titulo",
+                      "local": "query",
+                      "mensagem": "Entrada inválida: esperava um texto, recebeu um vetor"
+                    }
+                  ]
+                }
+              },
+              "tipo": {
+                "summary": "Tipo de usuário desconhecido",
+                "value": {
+                  "erro": "ValidationError",
+                  "mensagem": "A requisição tem dados inválidos",
+                  "detalhes": [
+                    {
+                      "campo": "tipo",
+                      "local": "query",
+                      "mensagem": "Opção inválida: esperava uma das seguintes opções: \"ALUNO\"|\"PROFESSOR\""
+                    }
+                  ]
+                }
+              },
+              "status": {
+                "summary": "Status desconhecido ou id inválido",
+                "value": {
+                  "erro": "ValidationError",
+                  "mensagem": "A requisição tem dados inválidos",
+                  "detalhes": [
+                    {
+                      "campo": "status",
+                      "local": "query",
+                      "mensagem": "Opção inválida: esperava uma das seguintes opções: \"ATIVO\"|\"DEVOLVIDO\"|\"ATRASADO\""
+                    },
+                    {
+                      "campo": "usuarioId",
+                      "local": "query",
+                      "mensagem": "Deve ser um número inteiro positivo"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      },
+      "LivroNaoEncontrado": {
+        "description": "Livro não encontrado.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Erro"
+            },
+            "examples": {
+              "livro": {
+                "summary": "Livro inexistente",
+                "value": {
+                  "erro": "NotFoundError",
+                  "mensagem": "Livro 42 não encontrado",
+                  "detalhes": []
+                }
+              }
+            }
+          }
+        }
+      },
+      "UsuarioNaoEncontrado": {
+        "description": "Usuário não encontrado.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Erro"
+            },
+            "examples": {
+              "usuario": {
+                "summary": "Usuário inexistente",
+                "value": {
+                  "erro": "NotFoundError",
+                  "mensagem": "Usuário 42 não encontrado",
+                  "detalhes": []
+                }
+              }
+            }
+          }
+        }
+      },
+      "EmprestimoNaoEncontrado": {
+        "description": "Empréstimo não encontrado.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Erro"
+            },
+            "examples": {
+              "emprestimo": {
+                "summary": "Empréstimo inexistente",
+                "value": {
+                  "erro": "NotFoundError",
+                  "mensagem": "Empréstimo 42 não encontrado",
+                  "detalhes": []
+                }
+              }
+            }
+          }
+        }
+      },
+      "UsuarioOuLivroNaoEncontrado": {
+        "description": "O usuário ou o livro não existe.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Erro"
+            },
+            "examples": {
+              "usuario": {
+                "summary": "Usuário inexistente",
+                "value": {
+                  "erro": "NotFoundError",
+                  "mensagem": "Usuário 9 não encontrado",
+                  "detalhes": []
+                }
+              },
+              "livro": {
+                "summary": "Livro inexistente",
+                "value": {
+                  "erro": "NotFoundError",
+                  "mensagem": "Livro 9 não encontrado",
+                  "detalhes": []
+                }
+              }
+            }
+          }
+        }
+      },
+      "IsbnRepetido": {
+        "description": "Já existe outro livro com este ISBN (RN07).",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Erro"
+            },
+            "examples": {
+              "isbn": {
+                "summary": "RN07: ISBN repetido",
+                "value": {
+                  "erro": "ConflictError",
+                  "mensagem": "Já existe um livro com o ISBN 9788576082675",
+                  "detalhes": []
+                }
+              }
+            }
+          }
+        }
+      },
+      "LivroComEmprestimos": {
+        "description": "O livro tem empréstimos registrados, mesmo já devolvidos, e não pode ser removido (RN08).",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Erro"
+            },
+            "examples": {
+              "rn08": {
+                "summary": "RN08: livro com empréstimos",
+                "value": {
+                  "erro": "ConflictError",
+                  "mensagem": "O livro 1 tem empréstimos registrados e não pode ser removido",
+                  "detalhes": []
+                }
+              }
+            }
+          }
+        }
+      },
+      "MatriculaOuEmailRepetido": {
+        "description": "Já existe outro usuário com esta matrícula ou este e-mail (RN07).",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Erro"
+            },
+            "examples": {
+              "matricula": {
+                "summary": "RN07: matrícula repetida",
+                "value": {
+                  "erro": "ConflictError",
+                  "mensagem": "Já existe um usuário com a matrícula 2026001",
+                  "detalhes": []
+                }
+              },
+              "email": {
+                "summary": "RN07: e-mail repetido",
+                "value": {
+                  "erro": "ConflictError",
+                  "mensagem": "Já existe um usuário com o e-mail ana.souza@example.com",
+                  "detalhes": []
+                }
+              }
+            }
+          }
+        }
+      },
+      "UsuarioComEmprestimos": {
+        "description": "O usuário tem empréstimos registrados, mesmo já devolvidos, e não pode ser removido (RN08).",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Erro"
+            },
+            "examples": {
+              "rn08": {
+                "summary": "RN08: usuário com empréstimos",
+                "value": {
+                  "erro": "ConflictError",
+                  "mensagem": "O usuário 1 tem empréstimos registrados e não pode ser removido",
+                  "detalhes": []
+                }
+              }
+            }
+          }
+        }
+      },
+      "TotalMenorQueEmprestados": {
+        "description": "A nova quantidade total é menor que a de exemplares emprestados agora.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Erro"
+            },
+            "examples": {
+              "total": {
+                "summary": "Total menor que os emprestados",
+                "value": {
+                  "erro": "BusinessRuleError",
+                  "mensagem": "A quantidade total não pode ser menor que os 2 exemplares emprestados",
+                  "detalhes": []
+                }
+              }
+            }
+          }
+        }
+      },
+      "EmprestimoRecusado": {
+        "description": "Uma regra de negócio impediu o empréstimo. Nada foi gravado.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Erro"
+            },
+            "examples": {
+              "rn03": {
+                "summary": "RN03: usuário com empréstimo atrasado",
+                "value": {
+                  "erro": "BusinessRuleError",
+                  "mensagem": "Usuário possui empréstimo atrasado",
+                  "detalhes": []
+                }
+              },
+              "rn01": {
+                "summary": "RN01: já tem 3 empréstimos em aberto",
+                "value": {
+                  "erro": "BusinessRuleError",
+                  "mensagem": "O usuário já tem 3 empréstimos em aberto, o máximo permitido",
+                  "detalhes": []
+                }
+              },
+              "rn05": {
+                "summary": "RN05: livro sem exemplar disponível",
+                "value": {
+                  "erro": "BusinessRuleError",
+                  "mensagem": "O livro \"Código Limpo\" não tem exemplares disponíveis",
+                  "detalhes": []
+                }
+              }
+            }
+          }
+        }
+      },
+      "EmprestimoJaDevolvido": {
+        "description": "O empréstimo já foi devolvido (RN06).",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Erro"
+            },
+            "examples": {
+              "rn06": {
+                "summary": "RN06: devolução repetida",
+                "value": {
+                  "erro": "BusinessRuleError",
+                  "mensagem": "Este empréstimo já foi devolvido",
+                  "detalhes": []
+                }
+              }
+            }
+          }
+        }
+      },
+      "ErroInterno": {
+        "description": "Erro inesperado. O cliente não recebe detalhes internos.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Erro"
+            },
+            "examples": {
+              "interno": {
+                "summary": "Erro inesperado",
+                "value": {
+                  "erro": "InternalServerError",
+                  "mensagem": "Erro interno do servidor",
+                  "detalhes": []
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "schemas": {
+      "Livro": {
+        "type": "object",
+        "description": "Obra do acervo e o estoque dos seus exemplares.",
+        "required": [
+          "id",
+          "titulo",
+          "autor",
+          "isbn",
+          "categoria",
+          "quantidadeTotal",
+          "quantidadeDisponivel"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer",
+            "example": 1
+          },
+          "titulo": {
+            "type": "string",
+            "example": "Código Limpo"
+          },
+          "autor": {
+            "type": "string",
+            "example": "Robert C. Martin"
+          },
+          "isbn": {
+            "type": "string",
+            "description": "ISBN-10 ou ISBN-13, só dígitos (o ISBN-10 pode terminar em X)",
+            "example": "9788576082675"
+          },
+          "categoria": {
+            "type": "string",
+            "example": "Programação"
+          },
+          "quantidadeTotal": {
+            "type": "integer",
+            "example": 3
+          },
+          "quantidadeDisponivel": {
+            "type": "integer",
+            "description": "Exemplares na biblioteca agora. Controlada pelo sistema (RN04).",
+            "example": 2
+          }
+        }
+      },
+      "LivroEntrada": {
+        "type": "object",
+        "description": "Corpo de POST e PUT. Espaços nas pontas dos textos são removidos. A quantidade disponível é calculada pelo sistema: se vier no corpo, é descartada.",
+        "required": [
+          "titulo",
+          "autor",
+          "isbn",
+          "categoria",
+          "quantidadeTotal"
+        ],
+        "properties": {
+          "titulo": {
+            "type": "string",
+            "minLength": 1,
+            "example": "Código Limpo"
+          },
+          "autor": {
+            "type": "string",
+            "minLength": 1,
+            "example": "Robert C. Martin"
+          },
+          "isbn": {
+            "type": "string",
+            "pattern": "^(\\d{9}[\\dXx]|\\d{13})$",
+            "description": "10 ou 13 dígitos, sem traços; no ISBN-10, o último pode ser X (guardado maiúsculo). Não pode repetir (RN07).",
+            "example": "9788576082675"
+          },
+          "categoria": {
+            "type": "string",
+            "minLength": 1,
+            "example": "Programação"
+          },
+          "quantidadeTotal": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647,
+            "description": "Número inteiro; \"3\", em texto, é recusado.",
+            "example": 3
+          }
+        }
+      },
+      "Usuario": {
+        "type": "object",
+        "description": "Quem pega livros emprestados.",
+        "required": [
+          "id",
+          "nome",
+          "matricula",
+          "email",
+          "tipo"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer",
+            "example": 1
+          },
+          "nome": {
+            "type": "string",
+            "example": "Ana Souza"
+          },
+          "matricula": {
+            "type": "string",
+            "example": "2026001"
+          },
+          "email": {
+            "type": "string",
+            "format": "email",
+            "example": "ana.souza@example.com"
+          },
+          "tipo": {
+            "type": "string",
+            "enum": [
+              "ALUNO",
+              "PROFESSOR"
+            ],
+            "description": "Define o prazo de devolução (RN02): 7 dias para ALUNO, 14 para PROFESSOR.",
+            "example": "ALUNO"
+          }
+        }
+      },
+      "UsuarioEntrada": {
+        "type": "object",
+        "description": "Corpo de POST e PUT. Espaços nas pontas dos textos são removidos.",
+        "required": [
+          "nome",
+          "matricula",
+          "email",
+          "tipo"
+        ],
+        "properties": {
+          "nome": {
+            "type": "string",
+            "minLength": 1,
+            "example": "Ana Souza"
+          },
+          "matricula": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Não pode repetir (RN07).",
+            "example": "2026001"
+          },
+          "email": {
+            "type": "string",
+            "format": "email",
+            "description": "Guardado em minúsculas. Não pode repetir, nem com outras maiúsculas (RN07).",
+            "example": "ana.souza@example.com"
+          },
+          "tipo": {
+            "type": "string",
+            "enum": [
+              "ALUNO",
+              "PROFESSOR"
+            ],
+            "example": "ALUNO"
+          }
+        }
+      },
+      "Emprestimo": {
+        "type": "object",
+        "description": "Retirada de um exemplar de um livro por um usuário.",
+        "required": [
+          "id",
+          "usuarioId",
+          "livroId",
+          "dataEmprestimo",
+          "dataDevolucaoPrevista",
+          "dataDevolucao",
+          "status"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer",
+            "example": 1
+          },
+          "usuarioId": {
+            "type": "integer",
+            "example": 1
+          },
+          "livroId": {
+            "type": "integer",
+            "example": 1
+          },
+          "dataEmprestimo": {
+            "type": "string",
+            "format": "date-time",
+            "example": "2026-12-10T10:00:00.000Z"
+          },
+          "dataDevolucaoPrevista": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Data do empréstimo mais o prazo do tipo de usuário (RN02).",
+            "example": "2026-12-17T10:00:00.000Z"
+          },
+          "dataDevolucao": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "Preenchida na devolução.",
+            "example": null
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "ATIVO",
+              "DEVOLVIDO",
+              "ATRASADO"
+            ],
+            "description": "ATRASADO é calculado na consulta: empréstimo em aberto cuja devolução prevista já passou. No banco ficam só ATIVO e DEVOLVIDO.",
+            "example": "ATIVO"
+          }
+        }
+      },
+      "EmprestimoEntrada": {
+        "type": "object",
+        "description": "Corpo de POST /emprestimos. Datas, prazo e status são calculados pelo sistema; se vierem no corpo, são descartados.",
+        "required": [
+          "usuarioId",
+          "livroId"
+        ],
+        "properties": {
+          "usuarioId": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647,
+            "example": 1
+          },
+          "livroId": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647,
+            "example": 1
+          }
+        }
+      },
+      "Erro": {
+        "type": "object",
+        "description": "Formato de todas as respostas de erro.",
+        "required": [
+          "erro",
+          "mensagem",
+          "detalhes"
+        ],
+        "properties": {
+          "erro": {
+            "type": "string",
+            "description": "Tipo do erro",
+            "example": "NotFoundError"
+          },
+          "mensagem": {
+            "type": "string",
+            "example": "Livro 42 não encontrado"
+          },
+          "detalhes": {
+            "type": "array",
+            "description": "Preenchido só no 400 da validação: um item por problema.",
+            "items": {
+              "$ref": "#/components/schemas/DetalheDoErro"
+            }
+          }
+        }
+      },
+      "DetalheDoErro": {
+        "type": "object",
+        "required": [
+          "campo",
+          "local",
+          "mensagem"
+        ],
+        "properties": {
+          "campo": {
+            "type": "string",
+            "example": "quantidadeTotal"
+          },
+          "local": {
+            "type": "string",
+            "enum": [
+              "body",
+              "query",
+              "params"
+            ],
+            "example": "body"
+          },
+          "mensagem": {
+            "type": "string",
+            "example": "Campo obrigatório"
+          }
+        }
+      }
+    }
+  }
+}
