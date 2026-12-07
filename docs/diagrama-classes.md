@@ -1,8 +1,7 @@
 # Diagrama de classes
 
-> Atualizado na Fase 2 (domínio, padrões de projeto, repositories e camada HTTP de livros,
-> usuários e empréstimos). Antes da entrega, conferir contra o código e exportar em PNG para esta
-> pasta.
+> Atualizado na Fase 3 e conferido contra o código. Os diagramas são escritos em Mermaid, que o
+> GitHub desenha direto nesta página; cada um também está em PNG na pasta [imagens](imagens).
 
 ## Domínio
 
@@ -65,6 +64,8 @@ classDiagram
     Emprestimo --> StatusEmprestimo
 ```
 
+PNG: [imagens/classes-dominio.png](imagens/classes-dominio.png)
+
 `quantidadeEmprestada` é calculada (total menos disponível) e não é gravada no banco.
 
 ## Padrões de projeto
@@ -109,6 +110,8 @@ classDiagram
     CriadorEmprestimoProfessor ..> PrazoProfessorStrategy : cria
     CriadorEmprestimo ..> Emprestimo : cria
 ```
+
+PNG: [imagens/classes-padroes.png](imagens/classes-padroes.png)
 
 ## Contratos dos repositories
 
@@ -158,6 +161,8 @@ classDiagram
     EmprestimoRepository <|.. InMemoryEmprestimoRepository
 ```
 
+PNG: [imagens/classes-repositories.png](imagens/classes-repositories.png)
+
 As versões `Prisma*` gravam no SQLite e são as usadas pela API. As `InMemory*` guardam os dados
 em memória e servem aos testes de integração. As duas cumprem o mesmo contrato, então os casos de
 uso funcionam com qualquer uma (Liskov).
@@ -198,6 +203,8 @@ classDiagram
     RemoverLivro --> LivroRepository
     RemoverLivro --> EmprestimoRepository : RN08
 ```
+
+PNG: [imagens/classes-http-livros.png](imagens/classes-http-livros.png)
 
 Usuários seguem o mesmo desenho: `UsuarioController` e os casos de uso `CriarUsuario`,
 `ListarUsuarios`, `BuscarUsuario`, `AtualizarUsuario` e `RemoverUsuario`. Cada caso de uso recebe
@@ -261,6 +268,8 @@ classDiagram
     ListarEmprestimos ..> DateProvider
     BuscarEmprestimo ..> DateProvider
 ```
+
+PNG: [imagens/classes-http-emprestimos.png](imagens/classes-http-emprestimos.png)
 
 `DateProvider` é o relógio injetado, um objeto com o método `hoje()`. O `container.js` entrega o
 relógio do sistema e os testes, um relógio falso. As regras ficam nas entidades e no caso de uso:
