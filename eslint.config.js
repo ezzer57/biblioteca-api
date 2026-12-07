@@ -24,7 +24,7 @@ module.exports = [
   },
   {
     // Os contratos (interfaces) declaram parâmetros que só as implementações usam.
-    files: ['src/domain/repositories/**/*.js'],
+    files: ['src/domain/repositories/**/*.js', 'src/domain/strategies/PrazoDevolucaoStrategy.js'],
     rules: {
       'no-unused-vars': ['error', { args: 'none' }],
     },

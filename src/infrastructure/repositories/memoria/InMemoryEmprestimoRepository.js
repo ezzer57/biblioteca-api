@@ -20,12 +20,10 @@ class InMemoryEmprestimoRepository extends EmprestimoRepository {
     return emprestimo ? copiar(emprestimo) : null;
   }
 
-  async listar({ status, usuarioId, livroId } = {}) {
+  async listar({ usuarioId, livroId } = {}) {
     return this.#filtrar(
       (emprestimo) =>
-        combina(emprestimo.status, status) &&
-        combina(emprestimo.usuarioId, usuarioId) &&
-        combina(emprestimo.livroId, livroId),
+        combina(emprestimo.usuarioId, usuarioId) && combina(emprestimo.livroId, livroId),
     );
   }
 

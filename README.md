@@ -4,8 +4,9 @@ API RESTful para gerenciar o empréstimo de livros de uma biblioteca escolar. Tr
 disciplina, aplicando princípios SOLID, padrões de projeto (GoF e GRASP), Clean Architecture,
 Domain-Driven Design, testes com TDD e documentação com Swagger.
 
-> **Andamento:** Fase 1 concluída: CRUD de livros e usuários com SQLite (Prisma), validação com
-> Zod, tratamento de erros e testes. Empréstimos (Fase 2) e Swagger (Fase 3) em desenvolvimento.
+> **Andamento:** Fases 1 e 2 concluídas: CRUD de livros e usuários e o ciclo dos empréstimos
+> (emprestar, devolver, listar e buscar), com SQLite (Prisma), validação com Zod, tratamento de
+> erros e testes. A documentação Swagger (Fase 3) está em desenvolvimento.
 
 ## Integrantes
 
@@ -41,19 +42,17 @@ Modelagem completa (entidades, erros, casos de uso, contratos e endpoints):
 
 ## Padrões de projeto aplicados
 
-> Singleton e Repository já estão no código (Fase 1). Strategy e Factory Method entram na Fase 2,
-> com os empréstimos.
-
-| Padrão         | Tipo                                        | Onde                                                                                                                  | Problema que resolve                                                                                                                                                |
-| -------------- | ------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Strategy       | GoF comportamental                          | `src/domain/strategies/` (Fase 2)                                                                                     | O prazo de devolução muda conforme o tipo de usuário. Cada regra de prazo é uma classe, e um tipo novo de usuário não exige alterar o caso de uso (aberto/fechado). |
-| Factory Method | GoF criacional                              | `src/domain/factories/` (Fase 2)                                                                                      | Centraliza a criação de um empréstimo válido para cada tipo de usuário. Cada subclasse do criador decide qual política de prazo usar.                               |
-| Singleton      | GoF criacional                              | `src/infrastructure/database/Database.js`                                                                             | Garante uma única instância do `PrismaClient`, ou seja, uma única conexão com o banco em toda a aplicação.                                                          |
-| Repository     | DDD / GRASP (Pure Fabrication, Indirection) | contratos em `src/domain/repositories/`; implementações em `src/infrastructure/repositories/prisma/` e `.../memoria/` | Os casos de uso dependem de contratos, não do Prisma. O banco pode ser trocado sem mexer nas regras, e os testes usam implementações falsas ou em memória.          |
+| Padrão         | Tipo                                        | Onde                                                                                                                  | Problema que resolve                                                                                                                                                                                                    |
+| -------------- | ------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Strategy       | GoF comportamental                          | `src/domain/strategies/`: `PrazoAlunoStrategy` (7 dias) e `PrazoProfessorStrategy` (14 dias)                          | O prazo de devolução muda conforme o tipo de usuário. Cada regra de prazo é uma classe, e um tipo novo de usuário não exige alterar o caso de uso (aberto/fechado).                                                     |
+| Factory Method | GoF criacional                              | `src/domain/factories/`: `CriadorEmprestimo` e as subclasses de aluno e professor                                     | Centraliza a criação de um empréstimo válido para cada tipo de usuário. Cada subclasse do criador decide qual política de prazo usar, e `RealizarEmprestimo` escolhe o criador pelo tipo do usuário, sem `if` por tipo. |
+| Singleton      | GoF criacional                              | `src/infrastructure/database/Database.js`                                                                             | Garante uma única instância do `PrismaClient`, ou seja, uma única conexão com o banco em toda a aplicação.                                                                                                              |
+| Repository     | DDD / GRASP (Pure Fabrication, Indirection) | contratos em `src/domain/repositories/`; implementações em `src/infrastructure/repositories/prisma/` e `.../memoria/` | Os casos de uso dependem de contratos, não do Prisma. O banco pode ser trocado sem mexer nas regras, e os testes usam implementações falsas ou em memória.                                                              |
 
 Princípios GRASP também presentes: **Controller** (os controllers recebem os eventos HTTP),
 **Information Expert** (`Livro` controla o próprio estoque e `Emprestimo` sabe se está atrasado),
-**Creator** (os criadores de empréstimo) e **Low Coupling** (dependências injetadas pelo
+**Creator** (os criadores de empréstimo), **Polymorphism** (cada tipo de usuário tem a sua
+política de prazo, sem `if` por tipo) e **Low Coupling** (dependências injetadas pelo
 `container.js`).
 
 ## Como rodar o projeto
@@ -94,7 +93,8 @@ npm run test:coverage
   `errorHandler` e os contratos dos repositories.
 - **Integração** (`tests/integration`): as rotas HTTP com Supertest, passando por validação,
   casos de uso e tratamento de erros. Usam os repositories em memória, então não precisam de
-  banco.
+  banco. Os de empréstimos recebem um relógio falso no lugar da data do sistema, para adiantar
+  os dias e ver um empréstimo atrasar.
 
 O `test:coverage` gera o relatório em `coverage/` e **falha se a cobertura ficar abaixo de 40%**,
 o mínimo exigido.
@@ -107,7 +107,7 @@ Com a API rodando: `http://localhost:3000/api-docs` (disponível a partir da Fas
 | ----------- | --------------------------------------------------------------------------------------------------- | -------- |
 | Livros      | `GET /livros`, `GET /livros/:id`, `POST /livros`, `PUT /livros/:id`, `DELETE /livros/:id`           | pronto   |
 | Usuários    | `GET /usuarios`, `GET /usuarios/:id`, `POST /usuarios`, `PUT /usuarios/:id`, `DELETE /usuarios/:id` | pronto   |
-| Empréstimos | `POST /emprestimos`, `GET /emprestimos`, `GET /emprestimos/:id`, `PATCH /emprestimos/:id/devolucao` | Fase 2   |
+| Empréstimos | `POST /emprestimos`, `GET /emprestimos`, `GET /emprestimos/:id`, `PATCH /emprestimos/:id/devolucao` | pronto   |
 
 Status codes, filtros e regras de validação de cada endpoint: [docs/modelagem.md](docs/modelagem.md#endpoints).
 
@@ -152,8 +152,20 @@ Diagramas: [classes](docs/diagrama-classes.md) e [arquitetura](docs/diagrama-arq
 
 ## Desenvolvimento com TDD
 
-> A preencher na Fase 2: a funcionalidade escolhida (RN03, bloqueio de empréstimo para usuário
-> com atraso) e os links dos commits de cada etapa (vermelho, verde e refatoração).
+Funcionalidade escolhida: **RN03, usuário com empréstimo atrasado não pode pegar outro livro**,
+no caso de uso `RealizarEmprestimo`. Cada etapa do ciclo ficou em um commit:
+
+| Etapa       | Commit                                                                                                 | O que foi feito                                                                                                                                                                                                                  |
+| ----------- | ------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Vermelho    | [`7ef8c97`](https://github.com/ezzer57/biblioteca-api/commit/7ef8c9726e7d56910d7805f7e49ef71fc5ca0115) | Dois testes escritos antes do código: quem tem empréstimo atrasado recebe `BusinessRuleError` e nada é gravado; e o atraso é conferido antes do limite de 3 empréstimos (RN01). Os dois falham, porque a regra ainda não existe. |
+| Verde       | [`dd22806`](https://github.com/ezzer57/biblioteca-api/commit/dd228060a155a70997184eb59fc911849be264a5) | O mínimo para os testes passarem: antes da RN01, se algum empréstimo em aberto do usuário já passou da data prevista, o caso de uso lança `BusinessRuleError`.                                                                   |
+| Refatoração | [`d153919`](https://github.com/ezzer57/biblioteca-api/commit/d153919e04559288fa24428a5875708226fb9141) | Sem mudar o comportamento: RN03 e RN01 foram para um método privado, a escolha do criador para outro, e a data de hoje passou a ser lida uma vez só. Os testes passaram sem alteração.                                           |
+
+Para ver o vermelho, rode `npm test` no commit `7ef8c97`: só os 2 testes da RN03 falham. Eles
+estão no bloco "RN03" de
+[`RealizarEmprestimo.test.js`](tests/unit/application/useCases/RealizarEmprestimo.test.js). A
+regra também é conferida pela API, com o relógio adiantado, em
+[`emprestimos.test.js`](tests/integration/emprestimos.test.js).
 
 ## Fluxo de trabalho
 

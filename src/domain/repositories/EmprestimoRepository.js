@@ -12,7 +12,9 @@ class EmprestimoRepository {
   }
 
   /**
-   * @param {{ status?: string, usuarioId?: number, livroId?: number }} filtros
+   * Não há filtro por status: ATRASADO é calculado pela entidade a partir da data de hoje, então
+   * só o caso de uso sabe o status real de cada empréstimo.
+   * @param {{ usuarioId?: number, livroId?: number }} filtros
    * @returns {Promise<Emprestimo[]>}
    */
   async listar(filtros) {
