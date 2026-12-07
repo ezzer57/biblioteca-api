@@ -11,10 +11,10 @@ Domain-Driven Design, testes com TDD e documentação com Swagger.
 
 ## Integrantes
 
-| Integrante             | GitHub    | Responsabilidades principais                                                |
-| ---------------------- | --------- | --------------------------------------------------------------------------- |
-| _Nome do integrante A_ | _usuário_ | entidades, banco de dados, controllers, rotas, validação e Swagger          |
-| _Nome do integrante B_ | _usuário_ | repositories, casos de uso, padrões de projeto, testes (TDD) e documentação |
+| Integrante                        | Matrícula  |
+| --------------------------------- | ---------- |
+| Francisco Nogueira de Lima Júnior | 2023010460 |
+| Marcos Felipe Arruda Lima         | 2023010598 |
 
 ## Tema e regras de negócio
 
