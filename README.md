@@ -4,10 +4,10 @@ API RESTful para gerenciar o empréstimo de livros de uma biblioteca escolar. Tr
 disciplina, aplicando princípios SOLID, padrões de projeto (GoF e GRASP), Clean Architecture,
 Domain-Driven Design, testes com TDD e documentação com Swagger.
 
-> **Andamento:** Fases 1 a 3 concluídas: CRUD de livros e usuários, o ciclo dos empréstimos
-> (emprestar, devolver, listar e buscar) com SQLite (Prisma), validação com Zod, tratamento de
-> erros, testes, documentação Swagger, justificativa dos padrões e diagramas. Falta a revisão
-> final antes da entrega (Fase 4).
+> **Andamento:** projeto concluído para a entrega: CRUD de livros e usuários, o ciclo dos
+> empréstimos (emprestar, devolver, listar e buscar) com SQLite (Prisma), validação com Zod,
+> tratamento de erros, testes, documentação Swagger, justificativa dos padrões e diagramas.
+> Conferido a partir de um clone novo do repositório (`npm install` e `npm start`).
 
 ## Integrantes
 
