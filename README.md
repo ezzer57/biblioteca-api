@@ -256,3 +256,10 @@ regra também é conferida pela API, com o relógio adiantado, em
 ## Fluxo de trabalho
 
 Branches, commits e Pull Requests seguem o [CONTRIBUTING.md](CONTRIBUTING.md).
+
+As tarefas ficam nas [issues](https://github.com/ezzer57/biblioteca-api/issues?q=is%3Aissue) do
+repositório e no quadro [Biblioteca API](https://github.com/users/ezzer57/projects/1) do GitHub
+Projects, com as colunas A fazer, Em andamento e Feito. Um Pull Request ligado a uma issue
+(`Closes #N` na descrição) fecha a issue quando entra na `main`, e o card vai para Feito. As
+issues das tarefas concluídas antes do quadro (#10 a #17) foram registradas depois, cada uma
+apontando para o commit ou o Pull Request em que a tarefa foi feita.
