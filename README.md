@@ -61,7 +61,10 @@ código), além de GRASP e SOLID: [docs/padroes-de-projeto.md](docs/padroes-de-p
 
 ## Como rodar o projeto
 
-Pré-requisitos: [Node.js](https://nodejs.org) 20.19+, 22.13+ ou 24+ (recomendado: a versão LTS mais recente) e npm.
+Pré-requisitos: [Node.js](https://nodejs.org) 18.18 ou superior (recomendado: a versão LTS mais
+recente) e npm. Só o `npm run lint` pede Node 20.19+, 22.13+ ou 24+, por exigência do ESLint 10.
+No Node 18, o npm pode avisar ao instalar (`EBADENGINE`) que o ESLint pede uma versão mais nova.
+É só um aviso: a API, o seed e os testes funcionam (conferido no Node 18.20.8).
 
 ```bash
 npm install       # instala as dependências e gera o cliente do Prisma
