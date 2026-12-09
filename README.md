@@ -100,12 +100,31 @@ npm run test:coverage
   casos de uso e tratamento de erros. Usam os repositories em memória, então não precisam de
   banco. Os de empréstimos recebem um relógio falso no lugar da data do sistema, para adiantar
   os dias e ver um empréstimo atrasar.
+- **Repositories** (`tests/integration/repositories.test.js`): os mesmos testes rodam nas duas
+  implementações, em memória e com Prisma. A com Prisma grava num banco SQLite só dos testes
+  (`prisma/teste.db`), criado pelas migrations no começo e apagado no fim, sem tocar no
+  `dev.db`. Passar nas duas mostra que elas cumprem o mesmo contrato e podem ser trocadas uma
+  pela outra.
 - **Documentação** (`tests/integration/swagger.test.js`): confere que toda rota da API está no
   Swagger, que o `swagger.json` está atualizado e que os exemplos de resposta documentados,
   inclusive todos os de erro, são iguais ao que a API devolve.
 
-O `test:coverage` gera o relatório em `coverage/` e **falha se a cobertura ficar abaixo de 40%**,
-o mínimo exigido.
+### Resultado
+
+Conferido em 08/12/2026 com `npm run test:coverage`: **323 testes em 19 arquivos, todos
+passando** (140 unitários e 183 de integração), com **100% de cobertura** do código em `src/`. Só
+o `server.js`, que apenas sobe o servidor, fica fora da conta.
+
+| Métrica    | O que mede                         | Resultado         |
+| ---------- | ---------------------------------- | ----------------- |
+| Statements | instruções executadas              | 100% (677 de 677) |
+| Branches   | caminhos de cada `if`, `?:` e `&&` | 100% (172 de 172) |
+| Functions  | funções chamadas                   | 100% (182 de 182) |
+| Lines      | linhas executadas                  | 100% (669 de 669) |
+
+O `test:coverage` gera o relatório em `coverage/` (o detalhado, arquivo por arquivo, fica em
+`coverage/lcov-report/index.html`) e **falha se a cobertura ficar abaixo de 40%**, o mínimo
+exigido.
 
 ## Documentação da API (Swagger)
 
@@ -157,7 +176,7 @@ src/
 └── server.js             # sobe o servidor HTTP
 tests/
 ├── unit/                 # domínio, casos de uso e peças isoladas, com mocks
-├── integration/          # rotas HTTP com Supertest e a documentação Swagger
+├── integration/          # rotas HTTP com Supertest, repositories e documentação Swagger
 └── helpers/              # dados de exemplo usados pelos testes
 prisma/                   # schema, migrations e seed do banco SQLite
 scripts/                  # prepara o .env e o banco antes de subir a API

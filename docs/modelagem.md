@@ -340,9 +340,10 @@ teste.
 - **`app.js` separado de `server.js`**: o Supertest usa a app sem abrir porta.
 - **Validação em duas camadas**: o Zod confere a entrada HTTP e devolve mensagens para o cliente;
   as entidades protegem as próprias regras, venha o dado de onde vier.
-- **Repositories em memória nos testes de integração**: a app de verdade (rotas, validação, casos
-  de uso e erros) roda sem banco. Um teste confere que as versões com Prisma e em memória têm
-  todos os métodos dos contratos.
+- **Repositories em memória nos testes das rotas**: a app de verdade (rotas, validação, casos de
+  uso e erros) roda sem banco. Para isso valer também com o banco, os mesmos testes de repository
+  rodam nas duas versões, em memória e com Prisma, esta num banco SQLite só dos testes
+  (`tests/integration/repositories.test.js`).
 - **E-mail em minúsculas**: assim a RN07 também barra o mesmo e-mail escrito com maiúsculas.
 - **Limitação conhecida, filtros com acento no SQLite**: o `contains` do Prisma vira um `LIKE`
   do SQLite, que só ignora maiúsculas nas letras sem acento. `?titulo=código` acha "Código
