@@ -65,7 +65,7 @@ Pré-requisitos: [Node.js](https://nodejs.org) 20.19+, 22.13+ ou 24+ (recomendad
 
 ```bash
 npm install       # instala as dependências e gera o cliente do Prisma
-npm run db:seed   # opcional: cadastra livros e usuários de exemplo
+npm run db:seed   # opcional: cadastra livros, usuários e empréstimos de exemplo
 npm run dev       # sobe a API
 ```
 
@@ -75,16 +75,56 @@ banco SQLite em `prisma/dev.db`.
 
 A API sobe em `http://localhost:3000`. Para conferir se está no ar: `GET http://localhost:3000/health`.
 
-| Script                                    | O que faz                                                               |
-| ----------------------------------------- | ----------------------------------------------------------------------- |
-| `npm start`                               | sobe a API                                                              |
-| `npm run dev`                             | sobe a API e reinicia a cada alteração                                  |
-| `npm run db:seed`                         | cadastra livros e usuários de exemplo (rodar de novo não duplica)       |
-| `npm run db:migrate`                      | cria uma migration depois de alterar o `prisma/schema.prisma`           |
-| `npm run db:studio`                       | abre o Prisma Studio, para ver e editar os dados no navegador           |
-| `npm run swagger`                         | gera de novo o `swagger.json` a partir das rotas (veja a seção Swagger) |
-| `npm run lint` / `npm run lint:fix`       | verifica / corrige o código com o ESLint                                |
-| `npm run format` / `npm run format:check` | formata / verifica a formatação com o Prettier                          |
+| Script                                    | O que faz                                                                      |
+| ----------------------------------------- | ------------------------------------------------------------------------------ |
+| `npm start`                               | sobe a API                                                                     |
+| `npm run dev`                             | sobe a API e reinicia a cada alteração                                         |
+| `npm run db:seed`                         | cadastra livros, usuários e empréstimos de exemplo (rodar de novo não duplica) |
+| `npm run db:migrate`                      | cria uma migration depois de alterar o `prisma/schema.prisma`                  |
+| `npm run db:studio`                       | abre o Prisma Studio, para ver e editar os dados no navegador                  |
+| `npm run swagger`                         | gera de novo o `swagger.json` a partir das rotas (veja a seção Swagger)        |
+| `npm run lint` / `npm run lint:fix`       | verifica / corrige o código com o ESLint                                       |
+| `npm run format` / `npm run format:check` | formata / verifica a formatação com o Prettier                                 |
+
+## Dados de exemplo e roteiro de demonstração
+
+O `npm run db:seed` cadastra 4 livros, 3 usuários e 4 empréstimos. Os empréstimos são feitos pelos
+mesmos casos de uso da API, com um relógio que volta alguns dias no tempo. Assim o banco já começa
+com um empréstimo devolvido, um atrasado e dois no prazo:
+
+| Empréstimo | Usuário                      | Livro                                  | Situação                                                 |
+| ---------- | ---------------------------- | -------------------------------------- | -------------------------------------------------------- |
+| 1          | Ana Souza (1), aluna         | Arquitetura Limpa (2)                  | `DEVOLVIDO`: pegou há 20 dias e devolveu há 15           |
+| 2          | Bruno Lima (2), aluno        | Padrões de Projeto (3), único exemplar | `ATRASADO`: pegou há 10 dias, e o prazo de 7 venceu há 3 |
+| 3          | Ana Souza (1), aluna         | Código Limpo (1)                       | `ATIVO`: pegou há 2 dias, prazo de 7 dias                |
+| 4          | Carla Mendes (3), professora | Domain-Driven Design (4)               | `ATIVO`: pegou há 1 dia, prazo de 14 dias                |
+
+Entre parênteses estão os ids num banco novo, e o seed lista os empréstimos com os ids no fim. Os
+dias contam a partir de quando o seed rodou.
+
+Roteiro, nesta ordem, pelo Swagger (`/api-docs`, botão **Try it out**) ou pelo Postman:
+
+1. **RN02**: `GET /emprestimos` → 200. O empréstimo 3 (aluna) vence 7 dias depois de feito, e o 4
+   (professora), 14. O 2 aparece como `ATRASADO`: o banco guarda `ATIVO`, e o atraso é calculado
+   na hora.
+2. **RN03**: `POST /emprestimos` com `{ "usuarioId": 2, "livroId": 1 }` → 422, "Usuário possui
+   empréstimo atrasado".
+3. **RN05**: `POST /emprestimos` com `{ "usuarioId": 1, "livroId": 3 }` → 422, "Padrões de
+   Projeto" não tem exemplares disponíveis.
+4. **RN06**: `PATCH /emprestimos/1/devolucao` → 422, "Este empréstimo já foi devolvido".
+5. **RN08**: `DELETE /livros/2` → 409. O livro tem um empréstimo registrado, mesmo que já
+   devolvido.
+6. **RN07**: `POST /usuarios` com o exemplo que o Swagger já preenche (Ana Souza, matrícula
+   `2026001`) → 409, a matrícula já existe.
+7. **RN04**: `PATCH /emprestimos/2/devolucao` → 200, Bruno devolve com atraso. Depois,
+   `GET /livros/3` mostra 1 exemplar disponível, e não mais 0.
+8. **RN03 de novo**: `POST /emprestimos` com `{ "usuarioId": 2, "livroId": 3 }` → 201. Sem
+   atraso, Bruno pode pegar livros outra vez.
+9. **RN01**: `POST /emprestimos` com `"usuarioId": 1` e `"livroId"` 2, depois 4, depois 1 → 201,
+   201 e 422. Ana chega a 3 empréstimos em aberto, e o quarto é recusado.
+
+Para voltar aos dados de exemplo depois de uma demonstração: pare a API, apague o arquivo
+`prisma/dev.db` e rode `npm run db:seed` de novo. O banco é recriado e populado do zero.
 
 ## Como rodar os testes
 
